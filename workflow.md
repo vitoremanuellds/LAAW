@@ -8,7 +8,7 @@ LAAW is not a project management solution — it is a workflow for the user to w
 
 1. **Plan before code.** Every task gets a plan file; a human approves it before any implementation starts.
 2. **Human gates.** The human approves the plan, then the implementation, then the propagated context. Never skip a gate.
-3. **Deviations are recorded.** Anything that deviates from the approved plan is noted in the task folder's `notes.md`.
+3. **Notes are recorded by tag.** The task folder's `notes.md` holds tagged notes: deviations from the approved plan, gotchas, decisions, api changes, conventions, progression (where work stopped), and context-updates (what propagation needs to write).
 4. **Context propagates.** After implementation, the information the task created is written back into the context files.
 5. **Files stay small.** Any file inside `.ai/` larger than 1000 words is split into smaller files (roughly 1250 tokens, an order-of-magnitude estimate). The entry point links unidirectionally to its children; children do not link back. This rule applies only to files inside `.ai/`, not to project code, and does not apply to `workflow/workflow.md` itself — it is the session entry point and is always read in full.
 
@@ -29,7 +29,8 @@ All agent-generated files live in `.ai/`:
     └── t02_add-auth/       # task folder (simple and supertask alike)
         ├── task.md         # task plan
         ├── task_{name}.md  # plan attachments (one per split piece)
-        ├── notes.md        # deviations and observations; required, initially empty
+        ├── notes.md        # tagged notes (deviations, gotchas, decisions, api,
+        │                     # conventions, progression, context-updates); required, initially empty
         ├── notes_{N}.md    # notes overflow
         ├── subtasks.md     # supertasks only: subtask table
         ├── staged.md       # supertasks only: staging for subtask context
@@ -77,13 +78,27 @@ Every task folder — simple task, supertask, or subtask — contains:
 |---|---|---|
 | `task.md` | always | the plan: Title, Description, Context, In scope / Out of scope, Steps, Validations; for supertasks it also links `subtasks.md`, `notes.md`, and (once created) `staged.md` |
 | `task_{name}.md` | when `task.md` outgrows 1000 words | plan attachments, one per split piece, linked from `task.md` |
-| `notes.md` | always | deviations and relevant observations; required, initially empty |
+| `notes.md` | always | tagged notes: deviations, gotchas, decisions, api, conventions, progression, context-updates; required, initially empty |
 | `notes_{N}.md` | when `notes.md` overflows | notes overflow, numbered |
 | `subtasks.md` | supertasks only | the subtask table, like `_tasks.md` but for its subtasks |
 | `staged.md` | supertasks, created on first subtask propagation | staging area for subtask context, appended to during propagation |
 | `staged_{name}.md` | when `staged.md` overflows | staged overflow, descriptive names |
 
 Subtask context does not live in the task file: it is staged in the supertask's `staged.md`.
+
+### `notes.md` tags
+
+Notes are recorded under these tags (one section per tag, as needed):
+
+| Tag | What goes under it |
+|---|---|
+| `deviations` | Departures from the approved plan (what changed, why) |
+| `gotchas` | Surprises, edge cases, non-obvious behaviors discovered during implementation |
+| `decisions` | Design decisions made during implementation that were not in the plan |
+| `api` | New or changed API surface (endpoints, function signatures, data shapes) |
+| `conventions` | Patterns, naming, or style choices adopted that future tasks should follow |
+| `progression` | Where the implementation stopped (which step, what state) — so a resumed session knows where to pick up |
+| `context-updates` | What needs to be written into `.ai/context/` during propagation (new modules, changed architecture, obsolete files) |
 
 ## Context files (`.ai/context/`)
 
@@ -134,10 +149,15 @@ Keeping context current is part of propagation: files a task changed are updated
 2. IMPLEMENT
    User asks to implement.
    If any dependency is not completed → refuse, name the dependencies.
-   Implement, iterating with the user until the implementation is approved.
-   - User requests a change incompatible with the plan → note the deviation in notes.md.
+   Read context (task.md + Context-section files; for a subtask also the
+   supertask's task.md, notes.md, staged.md). Set status to `in-progress`.
+   Implement the Steps in order: after each step, verify its resulting state and
+   write a progress note in notes.md under `progression`.
+   Iterate with the user until the implementation is approved.
+   - User requests a change incompatible with the plan → note the deviation in notes.md under `deviations`.
    - Plan turns out unimplementable → stop, notify the user, note the deviation. The user re-plans the whole task (status back to `planning`).
    - User asks to abandon or cancel the task → mark it `cancelled` in _tasks.md (or the supertask's subtasks.md), stop the work, and scan _tasks.md and all supertask subtask tables for tasks that depend on it. Report them to the user — they will never unblock — and let the user decide for each: cancel it too, re-plan it without the dependency, or replace the dependency with a new task. Never cancel dependents automatically.
+   - Resuming a stopped implementation → read notes.md (`progression` tag) and, if git is available, `git diff` to reconcile; continue from the recorded step.
 
 3. PROPAGATE CONTEXT
    Agent writes the task's information back:
@@ -168,5 +188,5 @@ Keeping context current is part of propagation: files a task changed are updated
 Use the skills installed for this workflow:
 
 - `plan-task` — register and plan a task, or plan a subtask of an existing supertask; decides simple vs supertask.
-- `implement-task` — check dependencies, implement, record deviations, handle cancellation, run validations.
+- `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
 - `propagate-context` — write context back to the right place.
