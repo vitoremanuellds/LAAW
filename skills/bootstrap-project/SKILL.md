@@ -27,5 +27,5 @@ Read `.ai/workflow/workflow.md` first if you have not read it this session.
 
 - Write only to `.ai/context/` and `.ai/tasks/_tasks.md`.
 - Never create or edit task plan files — the roadmap is registration only.
-- All context rules from `workflow.md` apply (100-line split, one-way links, task-agnostic).
+- All context rules from `workflow.md` apply (1000-word split, one-way links, task-agnostic).
 - Do not start any implementation work.

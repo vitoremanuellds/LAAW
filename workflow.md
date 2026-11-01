@@ -10,7 +10,7 @@ LAAW is not a project management solution — it is a workflow for the user to w
 2. **Human gates.** The human approves the plan, then the implementation, then the propagated context. Never skip a gate.
 3. **Deviations are recorded.** Anything that deviates from the approved plan is noted in the task folder's `notes.md`.
 4. **Context propagates.** After implementation, the information the task created is written back into the context files.
-5. **Files stay small.** Any file inside `.ai/` larger than 1000 words is split into smaller files (roughly 1250 tokens). The entry point links unidirectionally to its children; children do not link back. This rule applies only to files inside `.ai/`, not to project code, and does not apply to `workflow/workflow.md` itself — it is the session entry point and is always read in full.
+5. **Files stay small.** Any file inside `.ai/` larger than 1000 words is split into smaller files (roughly 1250 tokens, an order-of-magnitude estimate). The entry point links unidirectionally to its children; children do not link back. This rule applies only to files inside `.ai/`, not to project code, and does not apply to `workflow/workflow.md` itself — it is the session entry point and is always read in full.
 
 ## Layout
 
@@ -107,9 +107,19 @@ Keeping context current is part of propagation: files a task changed are updated
 - **Approved plans are immutable.** After a plan is approved, the only mutable files in the task folder are `notes.md` (and, for supertasks, `subtasks.md`). `staged.md` is the staging file and is appended to during propagation. If a plan turns out to be unimplementable, the agent stops, notifies the user, and the user must re-plan the whole task with the agent (the status goes back to `planning`). When the re-planned task is approved again, the agent reports its dependent tasks so the user can check the new plan still satisfies them.
 - **Cancellation never unblocks.** A cancelled dependency can never become `done`, so its dependents are blocked forever unless the user acts on them. The agent never cascades cancellation: it reports the dependent tasks and the user decides for each (cancel it too, re-plan it without the dependency, or replace the dependency with a new task). Dependencies live in the table's Dependencies column, which is the mutable state ledger — re-pointing a dependency is a table edit.
 - **Git.** `laaw.py sync workflow` adds `.ai/tasks/` and `.ai/workflow/` to `.gitignore`. Only `.ai/context/` is committed.
-- **Splitting.** Any `.ai/` file over 1000 words (≈1250 tokens) is split (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `_tasks_{N}.md` and `_index_{N}.md` are numbered; `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece.
-- **Simple vs supertask.** Hard signals force a supertask: the plan file would exceed 1000 words, or the work spans 2+ modules in `.ai/context/`. Size is a trigger, not a verdict: the sizing rule below fires a split proposal (vetoable at the plan gate). Neither signal covers files that legitimately stay and outgrow 1000 words (a supertask's `task.md`, subtask folders, `staged.md`, or a simple plan whose split proposal was vetoed): those are split per **Splitting**.
-- **Sizing.** A task is sized to fit one 64k session — plan + implementation + propagation — and one honest review. Change size is measured in lines of code: a split proposal fires if **any** of: >200 lines of net change with tests and fixtures counted in full; >5 files; >5 independent design decisions (counted in the plan's Steps); a change touching a public API, persistence/migration, security, or wire format; a verification pass (tests, build) that plausibly needs more than one fix round. The estimate must name the concrete files the lines land in — an estimate without file names is not an estimate — and show the session budget: plan+context ≈5k tokens, reading ≈3× the changed lines, the edits, two test rounds ≈10–15k, buffer for the gate. A hard cap the user cannot veto: >300 lines of total diff including tests, or >3 distinct design decisions in flight at once — past that the review gate is a rubber-stamp. A split must leave every subtask ending in a state that passes its own validations — verification loops must not stack.
+- **Splitting.** Any `.ai/` file over 1000 words (≈1250 tokens, an order-of-magnitude estimate) is split (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `_tasks_{N}.md` and `_index_{N}.md` are numbered; `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece.
+- **Simple vs supertask.** Classification is about complexity, not plan-file size. The agent works through the classification questions in `plan-task` (6 yes/no questions) to *recommend* a type; the user always has the final say and may override it (recording why). A Yes on questions 1–3 (2+ modules, design decisions that can't be listed up front, or steps that can't each pass validation on their own) is a hard signal for a supertask. A Yes only on questions 4–6 (public API/persistence/security/wire format, >200 lines / >5 files / >5 decisions, or >1 fix round) is a soft signal — present the reasoning and let the user decide at the plan gate. Plan-file size alone does not determine the type: a file that legitimately stays and outgrows 1000 words (a supertask's `task.md`, subtask folders, `staged.md`, or a simple plan whose split proposal was rejected) is split per **Splitting**.
+- **Sizing.** A task is sized to fit one 64k session — plan + implementation + propagation — and one honest review. The three stages can be run in separate sessions if needed (e.g. plan in one session, implement in the next); the budget below is the *ideal* single-session total. Change size is measured in lines of code: a split proposal fires if **any** of: >200 lines of net change with tests and fixtures counted in full; >5 files; >5 independent design decisions (counted in the plan's Steps); a change touching a public API, persistence/migration, security, or wire format; a verification pass (tests, build) that plausibly needs more than one fix round. The estimate must name the concrete files the lines land in — an estimate without file names is not an estimate — and show the per-stage session budget (order-of-magnitude estimates):
+
+  | Stage | What it covers | Estimate |
+  |---|---|---|
+  | **1. Plan** | Read context index + relevant context files; read the codebase files the plan needs; write `task.md` (≤1000 words); iterate with the user until approved (~2–3 revision rounds) | **8–15k** |
+  | **2. Implement** | Re-read `task.md` + linked context (≈2–3k); read files to be edited in full (~5× changed lines); make the edits (~1–2× changed lines); run validations + diagnose + fix, ~2 rounds | **20–35k** |
+  | **3. Propagate** | Gather what the implementation created; read the target context files; write/update context files + index; present to user for approval (1 round) | **5–10k** |
+  | **Gate buffer** | The three human-approval conversations (plan gate, impl gate, context gate) + slack for unexpected re-reads | **5–8k** |
+  | **Total** | | **≈38–68k** |
+
+  When a task's estimated total exceeds the 64k budget, present a split proposal — the user decides at the plan gate. A split must leave every subtask ending in a state that passes its own validations — verification loops must not stack.
 
 ## Loops
 
@@ -117,7 +127,8 @@ Keeping context current is part of propagation: files a task changed are updated
 
 ```
 1. PLAN
-   User asks to plan. Agent registers the task in _tasks.md and creates the folder.
+   User asks to plan. Agent registers the task in _tasks.md (status `not-planned`),
+   creates the folder, and sets the status to `planning`.
    Iterate with the user until the plan is approved.
 
 2. IMPLEMENT

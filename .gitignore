@@ -6,6 +6,7 @@ __pycache__/
 .agents/skills/
 prompt.md
 
-# LAAW: tasks and workflow copies are per-user; only context is committed
+# LAAW: tasks, workflow and workbench copies are per-user; only context is committed
 .ai/tasks/
 .ai/workflow/
+.ai/workbench/
