@@ -160,10 +160,12 @@ Keeping context current is part of propagation: files a task changed are updated
    - Resuming a stopped implementation → read notes.md (`progression` tag) and, if git is available, `git diff` to reconcile; continue from the recorded step.
 
 3. PROPAGATE CONTEXT
-   Agent writes the task's information back:
+   Agent gathers information from the task's notes.md (context-updates, api,
+   decisions, conventions tags) and the actual code changes; reads the context
+   index and relevant context files; writes the information back:
    - subtask → the supertask's `staged.md`
    - simple task → the context files (create new, update existing, mark obsolete)
-   User approves the propagated context.
+   User explicitly approves the propagated context; status → done.
 ```
 
 ### Supertask
@@ -189,4 +191,4 @@ Use the skills installed for this workflow:
 
 - `plan-task` — register and plan a task, or plan a subtask of an existing supertask; decides simple vs supertask.
 - `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
-- `propagate-context` — write context back to the right place.
+- `propagate-context` — gather information from notes.md and code changes, read the context index, write context back (staged.md for subtasks, context files for simple tasks), respect splitting limits, keep context task-agnostic, user approves before status → done.
