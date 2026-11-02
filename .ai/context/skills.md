@@ -14,7 +14,7 @@ Optional (standalone, not part of the task loop):
 
 | Skill | When | What it does |
 |---|---|---|
-| `bootstrap-project` | Starting LAAW on a new project | Interviews the user (mission, stack, architecture, design, paradigms), writes the answers to `.ai/context/`, optionally registers a roadmap of `not-planned` tasks |
-| `gather-context` | Building context for an existing project | Tree-only analysis, user Q&A gate, ordered read queue in `.ai/.queue.md`, then writes `.ai/context/` |
+| `bootstrap-project` | Starting LAAW on a new project | Grounds questions in file tree + manifest (if code exists), interviews the user in batches (mission, stack, architecture, design, paradigms), writes high-level context to `.ai/context/`, optionally registers a roadmap of `not-planned` tasks; detailed code reading is deferred to `gather-context` |
+| `gather-context` | Building or refreshing context for an existing project | File-tree + manifest/config analysis, user Q&A gate (assumptions + questions), ordered read queue in `.ai/.queue.md`, then writes `.ai/context/` |
 
 Both optional skills write only to `.ai/`; they never plan tasks or touch project code.

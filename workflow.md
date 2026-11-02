@@ -113,7 +113,7 @@ The project's wiki: architecture, mission, tech stack, modules, decisions. Descr
 
 Context files describe the project's current state, not its history: they never mention task IDs, task names, or task files. If `_index.md` outgrows 1000 words it overflows into `_index_{N}.md`, numbered.
 
-Keeping context current is part of propagation: files a task changed are updated; files a task made obsolete are marked not valid in the index.
+Keeping context current is part of propagation: files a task changed are updated; files a task made obsolete are marked not valid in the index. The `gather-context` skill builds or refreshes the context wiki by reading the project's code in batches; run it after bootstrap (for new projects) or whenever the code has changed significantly and the context is stale.
 
 ## Rules
 
@@ -135,6 +135,16 @@ Keeping context current is part of propagation: files a task changed are updated
   | **Total** | | **≈38–68k** |
 
   When a task's estimated total exceeds the 64k budget, present a split proposal — the user decides at the plan gate. A split must leave every subtask ending in a state that passes its own validations — verification loops must not stack.
+
+## Bootstrap (new projects)
+
+For a project that has no `.ai/` skeleton yet, run `bootstrap-project` first:
+1. Verify the skeleton exists (run `laaw.py sync workflow <project>` if not).
+2. Ground questions in the file tree + manifest/config files (if code exists); interview the user in batches of 2–3 questions (mission, stack, architecture, code design, paradigms).
+3. Write high-level context to `.ai/context/` (e.g. `project.md`, `architecture.md`).
+4. Optionally register a roadmap of `not-planned` tasks in `_tasks.md`.
+
+If the project has existing code that needs detailed module-level context beyond what the interview covers, run `gather-context` after bootstrap to read the actual code and fill in the context files.
 
 ## Loops
 
@@ -191,4 +201,6 @@ Use the skills installed for this workflow:
 
 - `plan-task` — register and plan a task, or plan a subtask of an existing supertask; decides simple vs supertask.
 - `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
+- `bootstrap-project` — for a new project: ground questions in file tree + manifest, interview the user in batches, write high-level context to `.ai/context/`, optionally register a roadmap of `not-planned` tasks. Detailed code reading is deferred to `gather-context`.
+- `gather-context` — build or refresh the `.ai/context/` wiki: read file tree + manifest/config, ask the user (assumptions + questions), read files in batches (~2k words), write context files, user approves.
 - `propagate-context` — gather information from notes.md and code changes, read the context index, write context back (staged.md for subtasks, context files for simple tasks), respect splitting limits, keep context task-agnostic, user approves before status → done.
