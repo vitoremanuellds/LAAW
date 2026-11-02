@@ -10,6 +10,8 @@ LAAW is a workflow for local AI agents running on limited hardware. It targets m
 
 LAAW is not a project management solution — it is a workflow for the user to work with the agent. Tasks are done sequentially, not in parallel, by a single agent. The tasks folder is git-ignored for that reason, so tasks and IDs are unique per user. If you want parallel agents, give each agent its own git worktree and bootstrap the project in each one.
 
+**Trivial changes skip the workflow.** When a change is simple enough — a typo, a rename, a one-line fix — there is no need to plan, register, or propagate. Just say "do it" and the agent does it. The workflow exists for non-trivial work; don't pay its gates for work that doesn't need them.
+
 ## Repository contents
 
 | File | Purpose |
