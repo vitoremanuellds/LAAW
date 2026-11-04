@@ -33,7 +33,9 @@ Read `.ai/workflow/workflow.md` first if you have not read it this session.
 
 6. Keep context agnostic to tasks: never mention task IDs, task names, or task files inside `.ai/context/` files (including the index). If a context file already contains such references, drop them while you are there.
 
-7. Present the changes to the user. **Only after the user explicitly approves** the propagated context, set the task's status to `done` (in `_tasks.md`, or in the supertask's `subtasks.md`).
+7. Present the changes to the user and **stop there**: end your turn with the propagation summary and a question asking for approval. Do not continue working, do not run further steps, and **do not set the status to `done` in the same turn as presenting the changes** — waiting for the user's reply is part of this step.
+   - Only after the user explicitly approves (in a later message), set the task's status to `done` (in `_tasks.md`, or in the supertask's `subtasks.md`).
+   - If the user requests changes, apply them, re-present, and stop again. Silence or an unrelated next instruction is not approval.
 
 ## Rules
 

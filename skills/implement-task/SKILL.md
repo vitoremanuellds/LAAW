@@ -19,9 +19,9 @@ Read `.ai/workflow/workflow.md` first if you have not read it this session.
    - If implementing a **subtask**: also read the supertask's `task.md`, `notes.md`, and `staged.md` (if they exist) — they contain the overall plan, decisions, gotchas, and staged context from earlier subtasks that bear on this one.
    - Only after finishing the above may you read additional codebase files — and only what you need for the implementation.
 4. Set the task's status to `in-progress` in `_tasks.md` (or the supertask's `subtasks.md`), if it is not already `in-progress`.
-5. Implement the Steps **in order**, staying inside In scope. After each step:
+5. Implement the Steps **in order**, staying inside In scope. After each step, before starting the next one:
    - Verify its stated resulting state is met before proceeding to the next. If a step's resulting state cannot be achieved, stop and report to the user (record in `notes.md` under `deviations`).
-   - Write a **progress note** in `notes.md` under `progression`: what was done in that step (files/modules created or changed, key outcomes), so a resumed session knows exactly where to pick up.
+   - **Immediately write a progress note** in `notes.md` under `progression`: what was done in that step (files/modules created or changed, key outcomes), so a resumed session knows exactly where to pick up. Do this right after the step's resulting state is verified — not at the end of the implementation and not in one batch for all steps. The note must be written to disk (via the file tools) before you begin the next step; keeping it only in conversation memory does not count.
 6. Iterate with the user until the implementation is approved:
    - If the user requests a change that is incompatible with the approved plan, apply it **and record the deviation** in the task folder's `notes.md` under `deviations`: what changed, and why.
    - If the plan turns out to be unimplementable (a premise is wrong, something is missing), **stop and notify the user**, and record the deviation in `notes.md` under `deviations`. The approved plan cannot be edited: the user must re-plan the whole task with the agent (status back to `planning`). When the re-planned task is approved again, report its dependent tasks so the user can check the new plan still satisfies them.
@@ -35,7 +35,9 @@ Read `.ai/workflow/workflow.md` first if you have not read it this session.
      - `progression` — where the implementation stopped (which step, what state) — so a resumed session knows where to pick up.
      - `context-updates` — what needs to be written into `.ai/context/` during propagation (new modules, changed architecture, obsolete files).
 7. Run the Validations section. Run the agent-doable validations yourself; tell the user which validations are human-only so they can run them. If an agent-doable validation fails, diagnose and fix the issue, then re-run the validation. If it still fails after a reasonable number of attempts, stop and report to the user with the failure details.
-8. Present the completed implementation to the user. **Only after the user explicitly approves**, set the task's status to `propagating-context` and tell the user to proceed with context propagation (`propagate-context`).
+8. Present the completed implementation to the user and **stop there**: end your turn with the summary and a question asking for approval. Do not change any status in the same turn as presenting — waiting for the user's reply is part of this step.
+   - Only after the user explicitly approves (in a later message), set the task's status to `propagating-context` and tell the user to proceed with context propagation (`propagate-context`).
+   - Silence or an unrelated next instruction is not approval.
 
 ## Resuming a previous implementation
 

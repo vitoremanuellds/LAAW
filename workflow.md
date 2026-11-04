@@ -162,7 +162,9 @@ If the project has existing code that needs detailed module-level context beyond
    Read context (task.md + Context-section files; for a subtask also the
    supertask's task.md, notes.md, staged.md). Set status to `in-progress`.
    Implement the Steps in order: after each step, verify its resulting state and
-   write a progress note in notes.md under `progression`.
+   immediately write a progress note in notes.md under `progression`
+   (one note per step, written to disk before the next step starts — not
+   batched at the end).
    Iterate with the user until the implementation is approved.
    - User requests a change incompatible with the plan → note the deviation in notes.md under `deviations`.
    - Plan turns out unimplementable → stop, notify the user, note the deviation. The user re-plans the whole task (status back to `planning`).
@@ -175,7 +177,8 @@ If the project has existing code that needs detailed module-level context beyond
    index and relevant context files; writes the information back:
    - subtask → the supertask's `staged.md`
    - simple task → the context files (create new, update existing, mark obsolete)
-   User explicitly approves the propagated context; status → done.
+   Present the propagated changes and stop, waiting for the user's explicit
+   approval in a later message. Only then: status → done.
 ```
 
 ### Supertask
