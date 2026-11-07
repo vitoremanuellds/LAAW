@@ -7,7 +7,7 @@ __pycache__/
 prompt.md
 
 # LAAW: tasks, workflow and workbench copies are per-user; only context is committed
-.ai/tasks/
-.ai/workflow/
-.ai/workbench/
+.laaw/tasks/
+.laaw/workflow/
+.laaw/workbench/
 .pi/extensions/pi-permission-system/
