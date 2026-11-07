@@ -50,6 +50,44 @@ class CliTests(unittest.TestCase):
             self.assertTrue((dest / "plan-task" / "SKILL.md").is_file())
             self.assertTrue((dest / "gather-context" / "SKILL.md").is_file())
 
+    def test_given_task_add_when_run_then_creates_folder(self) -> None:
+        # Arrange
+        cli = Cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            orig_cwd = Path.cwd()
+            import os
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["task", "add", "Dispatch Task"])
+                # Assert
+                folders = list((target / ".laaw" / "tasks").iterdir())
+                task_folders = [f for f in folders if f.is_dir() and f.name != "_tasks.md"]
+                self.assertTrue(task_folders)
+                meta_path = task_folders[0] / "meta.json"
+                self.assertTrue(meta_path.is_file())
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_tasks_render_when_run_then_renders_tables(self) -> None:
+        # Arrange
+        cli = Cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            orig_cwd = Path.cwd()
+            import os
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["tasks", "render"])
+                # Assert
+                self.assertTrue((target / ".laaw" / "tasks" / "_tasks.md").is_file())
+            finally:
+                os.chdir(str(orig_cwd))
+
 
 if __name__ == "__main__":
     unittest.main()

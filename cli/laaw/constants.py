@@ -55,6 +55,75 @@ EMPTY = ""
 SPACE = " "
 SLASH = "/"
 
+# Task command names and help texts.
+COMMAND_TASK = "task"
+TASK_ADD_HELP = "create a new task"
+TASK_EDIT_HELP = "edit an existing task"
+TASK_DELETE_HELP = "delete a cancelled task"
+COMMAND_TASKS = "tasks"
+TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta.json"
+
+# Task argument names.
+ARG_ID = "id"
+ARG_NAME = "name"
+ARG_DESCRIPTION = "description"
+ARG_TYPE = "type"
+ARG_DEPS = "deps"
+ARG_PARENT = "parent"
+ARG_ADD_DEP = "add-dep"
+ARG_REMOVE_DEP = "remove-dep"
+
+# Task help texts.
+NAME_HELP = "task name (used for the folder slug)"
+DESC_HELP = "task description"
+TYPE_HELP = "task type: simple or supertask"
+DEPS_HELP = "comma-separated dependency IDs"
+PARENT_HELP = "parent task ID (makes this a subtask)"
+ID_HELP = "task ID"
+ADD_DEP_HELP = "dependency ID to add"
+REMOVE_DEP_HELP = "dependency ID to remove"
+
+# Task message templates.
+CREATED_TASK_MSG = "created {folder}"
+UPDATED_TASK_MSG = "updated {id}"
+DELETED_TASK_MSG = "deleted {folder}"
+RENDERED_MSG = "rendered {path}"
+
+# Ledger error messages and file names.
+NOT_FOUND_MSG = "task not found: {task_id}"
+PARENT_NOT_SUPERTASK_MSG = "parent is not a supertask: {parent}"
+CANNOT_DEMOTE_MSG = "cannot demote to simple: has {count} subtask(s)"
+DEP_NOT_PRESENT_MSG = "dependency not present: {dep}"
+NOT_CANCELLED_MSG = "task is not cancelled: {task_id} (status={status})"
+STILL_DEPENDENT_MSG = "still depended on by: {ids}"
+
+# Ledger file names.
+META_FILE = "meta.json"
+NOTES_FILE = "notes.md"
+SUBTASKS_FILE = "_subtasks.md"
+
+# Ledger defaults, type values, and status values.
+DEFAULT_TYPE = "simple"
+SUPERTASK_TYPE = "supertask"
+DEFAULT_STATUS = "not-planned"
+DONE_STATUS = "done"
+CANCELLED_STATUS = "cancelled"
+
+# Formatting pieces used by the ledger.
+HYPHEN = "-"
+COMMA_SPACE = ", "
+TABLE_ROW = "| {id} | {status} | {name} | {description} | {type} | {deps} |\n"
+
+# Ledger table header (shared by _tasks.md and _subtasks.md).
+TABLE_HEADER = (
+    "| ID | Status | Name | Description | Type | Dependencies |\n"
+    "|---|---|---|---|---|---|\n"
+)
+NOTES_TEMPLATE = "# Notes\n"
+
+# Base36 alphabet for ID generation.
+BASE36_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
 # Message templates printed by the sync commands.
 COPIED_MSG = "copied  {name} -> {dest}"
 KEPT_MSG = "kept    {path}"
