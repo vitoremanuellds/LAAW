@@ -30,15 +30,7 @@ Read `.ai/workflow/workflow.md` first if you have not read it this session.
    - Subtask: `.ai/tasks/t{0N}_supertask-name/t{0N}.{n}_subtask-name/` with `task.md` and an empty `notes.md`. Set its status to `planning` in the supertask's `subtasks.md`, and set the owning supertask's status to `in-progress` in `_tasks.md` (if it is not already `in-progress`). That status change is the only touch on `_tasks.md` allowed when planning a subtask.
    - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (IDs increment), and confirm with the user before creating more than one folder.
    - A `task.md` that outgrows 1000 words and must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md` (see the Splitting rule).
-7. `task.md` must contain these sections:
-   - **Title** — one line, the task's name.
-   - **Description** — what and why, kept short (~1–2 lines; aim for ≤ 180 chars), matching the table row.
-   - **Context** — the relevant `.ai/context/` files **with their paths** (e.g. `../../context/auth-module.md`), then any codebase files worth reading up front; each with a one-line reason. No code excerpts, no retelling of their content. It is the direct door to context: whoever implements this task reads these files first, before touching the codebase. Note any missing/stale context from step 2.
-   - **In scope / Out of scope** — explicit boundaries; out-of-scope lists what a tempting-but-wrong expansion would be.
-   - **Steps** — ordered; each step states what it does and the resulting state of the project after it (that resulting state is the step's own validation); pseudocode where useful; the independent design decisions are visible here (they feed the sizing count).
-   - **Validations** — end-of-task checks: concrete commands with expected output; human-only checks marked as such.
-   - **Files touched** — the complete list of files the task will create, modify, or delete; the sizing estimate is derived from this list.
-   - **Sizing estimate** — the per-stage session budget (see the Sizing section below) and the classification/split decision with reasoning, so the user can decide on a split proposal at the plan gate. It must name the concrete files the change lands in — an estimate without file names is not an estimate.
+7. `task.md` follows the template in `task-template.md` (same folder): the fixed section order (Title → Sizing), per-section jobs, style rules, and kind markers live there — write the plan against it. It is the direct door to context: whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan under 1000 words; a plan that must stay and outgrows 1000 words is split into `task_{name}.md` attachment files linked from `task.md` (see the Splitting rule).
    - `notes.md` is required and starts empty.
 
 ## Simple vs supertask

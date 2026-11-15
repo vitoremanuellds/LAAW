@@ -1,6 +1,6 @@
 # Skills
 
-LAAW ships five skills under `skills/`, synced into a project with `laaw.py sync skills <path>` (e.g. `<project>/.agents/skills` or `~/.agents/skills`). Every skill starts by reading `.ai/workflow/workflow.md` if not yet read this session. All write only to `.ai/` and stop at a human gate.
+LAAW ships five skills under `skills/`, synced into a project with `laaw.py sync skills <path>` (e.g. `<project>/.agents/skills` or `~/.agents/skills`). Every skill starts by reading `.ai/workflow/workflow.md` if not yet read this session. All write only to `.ai/` and stop at a human gate. A skill folder can hold auxiliary files beyond `SKILL.md` (e.g. `plan-task/task-template.md`), read on demand when the skill fires.
 
 Core (part of the task loop):
 
@@ -12,7 +12,7 @@ Used when the user asks to plan a task or a subtask of an existing supertask.
 - Context before codebase: reads `.ai/context/_index.md`, classifies each row as relevant / not relevant / unsure, reads relevant files, and only then reads codebase files.
 - Computes the ID (next top-level ID, or `t{0N}.{n}` for subtasks), registers the row (`not-planned`), creates the task folder with `task.md` and an empty `notes.md`, and sets status to `planning`.
 - For subtasks: creates the subtask folder only when the user asks; sets the subtask `planning` in `subtasks.md` and the owning supertask to `in-progress` in `_tasks.md` — the only `_tasks.md` touch allowed. Subtask folders and `staged.md` are never created ahead of time.
-- `task.md` sections: Title, Description (≤180 chars), Context (file paths + one-line reasons), In/Out of scope, Steps (each with its resulting state as its own validation), Validations, Files touched, Sizing estimate.
+- `task.md` follows the skill's `task-template.md` (same folder): fixed section order Title → Sizing (incl. Decisions, optional Behavior, grouped Validations, Files touched table), style rules (short one-fact lines, nested sub-bullets for elaboration, boundaries-only In scope, verifiable Behavior bullets, named files in Sizing), and kind markers for simple/subtask/supertask.
 - Classifies simple vs supertask via 6 yes/no questions: yes on 1–3 (2+ modules, unlistable design decisions, steps not independently validatable) is a hard signal for supertask; yes only on 4–6 (public API/persistence/security/wire format, >200 lines / >5 files / >5 decisions, >1 fix round) is soft — present reasoning, user decides. The user may override.
 - Sizing is separate from classification: per-stage budget (plan 8–15k, implement 20–35k, propagate 5–10k, gate buffer 5–8k, ≈38–68k total) written into the plan with concrete file names; a split proposal is presented at the plan gate if the budget is exceeded.
 - Presents the plan and iterates until approved; never starts implementing.
