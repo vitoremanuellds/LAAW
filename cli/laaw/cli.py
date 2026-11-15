@@ -9,15 +9,26 @@ Subcommands:
                         .laaw/workflow/ are git-ignored.
   sync skills <path>    Copy the skills from the LAAW skills/ folder into the
                         given path.
+  sync tasks <push|pull>  Push/pull the task ledger to/from the central repo
+                        pointed at by .laaw/config.json. `pull` accepts
+                        --force to replace a non-empty local tasks directory.
+  task status <id> <status>  Set a task's status, regenerate the tables, and
+                        auto-push to the central repo when .laaw/config.json
+                        exists.
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from .constants import (
     ADD_DEP_HELP,
+    AUTO_PUSH_SKIPPED_MSG,
+    ARG_FORCE,
+    ARG_STATUS,
+    ARG_SUBACTION,
     ARG_ADD_DEP,
     ARG_ACTION,
     ARG_COMMAND,
@@ -31,32 +42,48 @@ from .constants import (
     ARG_TYPE,
     COMMAND_SKILLS,
     COMMAND_SYNC,
+    COMMAND_PULL,
+    COMMAND_PUSH,
+    COMMAND_STATUS,
+    COMMAND_SYNC_TASKS,
     COMMAND_TASK,
     COMMAND_TASKS,
     COMMAND_WORKFLOW,
+    CONFIG_FILE,
+    DOT_LAAW_DIR,
     DEFAULT_CURRENT_DIR,
     DESC_HELP,
     DEPS_HELP,
     EMPTY,
+    ERROR_PREFIX,
+    FORCE_HELP,
     ID_HELP,
     NAME_HELP,
     NARGS_OPTIONAL,
     PARENT_HELP,
     PATH_HELP_SKILLS,
+    PULL_HELP,
+    PUSH_HELP,
     PATH_HELP_WORKFLOW,
     PROG,
     REMOVE_DEP_HELP,
     SKILLS_HELP,
+    STATUS_HELP,
+    STORE_TRUE,
     SYNC_HELP,
+    SYNC_TASKS_HELP,
     TASK_ADD_HELP,
     TASK_DELETE_HELP,
     TASK_EDIT_HELP,
     TASKS_RENDER_HELP,
+    TASK_STATUS_HELP,
     TYPE_HELP,
     WORKFLOW_HELP,
 )
+from .config import Config, ConfigError
 from .ledger import Ledger
 from .paths import Paths
+from .sync.tasks import TasksSync
 from .setup.skills import SkillsSync
 from .setup.workflow import WorkflowSync
 
@@ -70,17 +97,24 @@ class Cli:
 
     _paths: Paths
 
+    @staticmethod
+    def _fail(message: str) -> None:
+        sys.exit(ERROR_PREFIX.format(message=message))
+
     def __init__(self) -> None:
         self._paths = Paths()
 
     def run(self, argv: list[str] | None = None) -> None:
         args = self._build_parser().parse_args(argv)
         if args.command == COMMAND_SYNC:
-            target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
             if args.action == COMMAND_WORKFLOW:
+                target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
                 WorkflowSync(self._paths).sync(target)
             elif args.action == COMMAND_SKILLS:
+                target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
                 SkillsSync(self._paths).sync(target)
+            elif args.action == COMMAND_SYNC_TASKS:
+                self._dispatch_sync_tasks(args)
         elif args.command == COMMAND_TASK:
             self._dispatch_task(args)
         elif args.command == COMMAND_TASKS:
@@ -108,10 +142,37 @@ class Cli:
             )
         elif args.action == "delete":
             ledger.delete(getattr(args, ARG_ID))
+        elif args.action == COMMAND_STATUS:
+            ledger.set_status(getattr(args, ARG_ID), getattr(args, ARG_STATUS))
+            ledger.render()
+            self._auto_push()
 
     def _dispatch_tasks(self, args: argparse.Namespace) -> None:
         if args.action == "render":
             Ledger(Path().resolve() / ".laaw" / "tasks").render()
+
+    def _dispatch_sync_tasks(self, args: argparse.Namespace) -> None:
+        config = self._load_config()
+        sync = TasksSync(config.central_repo, config.project, Path().resolve())
+        if args.subaction == COMMAND_PUSH:
+            sync.push()
+        else:
+            sync.pull(force=getattr(args, ARG_FORCE))
+
+    def _load_config(self) -> Config:
+        try:
+            return Config(Path().resolve())
+        except ConfigError as e:
+            self._fail(str(e))
+            raise AssertionError("unreachable")
+
+    def _auto_push(self) -> None:
+        config_path = Path().resolve() / DOT_LAAW_DIR / CONFIG_FILE
+        if not config_path.is_file():
+            print(AUTO_PUSH_SKIPPED_MSG.format(path=str(config_path)))
+            return
+        config = self._load_config()
+        TasksSync(config.central_repo, config.project, Path().resolve()).push()
 
     def _build_parser(self) -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser(prog=PROG)
@@ -153,10 +214,27 @@ class Cli:
         p_delete = task_sub.add_parser("delete", help=TASK_DELETE_HELP)
         p_delete.add_argument(ARG_ID, help=ID_HELP)
 
+        p_status = task_sub.add_parser(COMMAND_STATUS, help=TASK_STATUS_HELP)
+        p_status.add_argument(ARG_ID, help=ID_HELP)
+        p_status.add_argument(ARG_STATUS, help=STATUS_HELP)
+
         # tasks subcommand group
         p_tasks = sub.add_parser(COMMAND_TASKS, help="task table operations")
         tasks_sub = p_tasks.add_subparsers(dest="action", required=True)
         tasks_sub.add_parser("render", help=TASKS_RENDER_HELP)
+
+        # sync tasks: push/pull against the central repo
+        p_sync_tasks = sync_sub.add_parser(COMMAND_SYNC_TASKS, help=SYNC_TASKS_HELP)
+        sync_tasks_sub = p_sync_tasks.add_subparsers(dest=ARG_SUBACTION, required=True)
+        sync_tasks_sub.add_parser(COMMAND_PUSH, help=PUSH_HELP)
+        p_pull = sync_tasks_sub.add_parser(COMMAND_PULL, help=PULL_HELP)
+        p_pull.add_argument(
+            f"--{ARG_FORCE}",
+            dest=ARG_FORCE,
+            action=STORE_TRUE,
+            default=False,
+            help=FORCE_HELP,
+        )
 
         return parser
 

@@ -20,6 +20,7 @@ from .constants import (
     DEFAULT_TYPE,
     DEP_NOT_PRESENT_MSG,
     DELETED_TASK_MSG,
+    INVALID_STATUS_MSG,
 
     DONE_STATUS,
     EMPTY,
@@ -33,7 +34,9 @@ from .constants import (
     HYPHEN,
     PARENT_NOT_SUPERTASK_MSG,
     RENDERED_MSG,
+    STATUSES,
     STILL_DEPENDENT_MSG,
+    STATUS_SET_MSG,
     SUBTASKS_FILE,
     SUPERTASK_TYPE,
     TABLE_ROW,
@@ -222,6 +225,16 @@ class Ledger:
             self._fail(STILL_DEPENDENT_MSG.format(ids=ids))
         shutil.rmtree(str(meta.folder))
         print(DELETED_TASK_MSG.format(folder=meta.folder))
+
+    def set_status(self, task_id: str, status: str) -> TaskMeta:
+        """Set a task's status in its meta.json (ID, name, deps untouched)."""
+        if status not in STATUSES:
+            self._fail(INVALID_STATUS_MSG.format(status=status, statuses=COMMA_SPACE.join(STATUSES)))
+        meta = self.get(task_id)
+        meta.status = status
+        self._write_meta(meta)
+        print(STATUS_SET_MSG.format(id=meta.id, status=status))
+        return meta
 
     def render(self) -> None:
         """Regenerate _tasks.md and all _subtasks.md from meta.json data."""

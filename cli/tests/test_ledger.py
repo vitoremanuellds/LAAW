@@ -300,5 +300,44 @@ class LedgerRenderTests(unittest.TestCase):
             self.assertIn(child.id, sub_content)
 
 
+class LedgerStatusTests(unittest.TestCase):
+    def _ledger(self, tmp: str) -> Ledger:
+        tasks = Path(tmp) / ".laaw" / "tasks"
+        tasks.mkdir(parents=True)
+        return Ledger(tasks)
+
+    def test_given_task_when_set_status_to_valid_then_meta_updated_others_untouched(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            led = self._ledger(tmp)
+            meta = led.create("My Task", description="desc")
+            # Act
+            result = led.set_status(meta.id, "planning")
+            # Assert
+            self.assertEqual(result.status, "planning")
+            data = json.loads((meta.folder / "meta.json").read_text())
+            self.assertEqual(data["status"], "planning")
+            self.assertEqual(data["name"], "My Task")
+            self.assertEqual(data["description"], "desc")
+            self.assertEqual(data["dependencies"], [])
+
+    def test_given_invalid_status_when_set_status_then_fails(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            led = self._ledger(tmp)
+            meta = led.create("My Task")
+            # Act & Assert
+            with self.assertRaises(SystemExit):
+                led.set_status(meta.id, "bogus")
+
+    def test_given_unknown_id_when_set_status_then_fails(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            led = self._ledger(tmp)
+            # Act & Assert
+            with self.assertRaises(SystemExit):
+                led.set_status("NOPE", "planning")
+
+
 if __name__ == "__main__":
     unittest.main()

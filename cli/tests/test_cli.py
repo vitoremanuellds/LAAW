@@ -1,10 +1,15 @@
 """Tests for Cli dispatch."""
 
+import contextlib
+import io
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from laaw.cli import Cli
+from laaw.ledger import Ledger
 
 
 class CliTests(unittest.TestCase):
@@ -85,6 +90,131 @@ class CliTests(unittest.TestCase):
                 cli.run(["tasks", "render"])
                 # Assert
                 self.assertTrue((target / ".laaw" / "tasks" / "_tasks.md").is_file())
+            finally:
+                os.chdir(str(orig_cwd))
+
+
+class CliTaskStatusTests(unittest.TestCase):
+    def _setup(self, tmp: str) -> Path:
+        tasks = Path(tmp) / ".laaw" / "tasks"
+        tasks.mkdir(parents=True)
+        return tasks
+
+    def test_given_valid_status_when_task_status_then_meta_updated_and_tables_rendered_and_push_skipped(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            tasks = self._setup(str(target))
+            task_id = Ledger(tasks).create("Demo").id
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    cli.run(["task", "status", task_id, "planning"])
+                captured = out.getvalue()
+                # Assert
+                task_folder = next(p for p in tasks.iterdir() if p.is_dir())
+                meta_path = task_folder / "meta.json"
+                self.assertEqual(json.loads(meta_path.read_text())["status"], "planning")
+                self.assertTrue((tasks / "_tasks.md").is_file())
+                self.assertIn("skipped sync push", captured)
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_valid_status_and_config_when_task_status_then_auto_push(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            tasks = self._setup(str(target))
+            central = Path(tmp) / "central"
+            central.mkdir()
+            (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
+            task_id = Ledger(tasks).create("Demo").id
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["task", "status", task_id, "planning"])
+                # Assert
+                self.assertTrue((central / "proj" / "tasks").is_dir())
+                self.assertTrue(any((central / "proj" / "tasks").iterdir()))
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_invalid_status_when_task_status_then_exits(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            tasks = self._setup(str(target))
+            task_id = Ledger(tasks).create("Demo").id
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act & Assert
+                with self.assertRaises(SystemExit):
+                    cli.run(["task", "status", task_id, "bogus"])
+            finally:
+                os.chdir(str(orig_cwd))
+
+
+class CliSyncTasksTests(unittest.TestCase):
+    def test_given_no_config_when_sync_tasks_push_then_exits_with_config_missing_error(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act & Assert
+                with self.assertRaises(SystemExit):
+                    cli.run(["sync", "tasks", "push"])
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_config_when_sync_tasks_push_then_pushes(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            central = Path(tmp) / "central"
+            central.mkdir()
+            (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["sync", "tasks", "push"])
+                # Assert
+                self.assertTrue((central / "proj" / "tasks").is_dir())
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_config_when_sync_tasks_pull_then_pulls(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            local_tasks = target / ".laaw" / "tasks"
+            local_tasks.mkdir(parents=True)
+            central = Path(tmp) / "central"
+            (central / "proj" / "tasks").mkdir(parents=True)
+            (central / "proj" / "tasks" / "_tasks.md").write_text("# Task table\n")
+            (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["sync", "tasks", "pull"])
+                # Assert
+                self.assertEqual((local_tasks / "_tasks.md").read_text(), "# Task table\n")
             finally:
                 os.chdir(str(orig_cwd))
 

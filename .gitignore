@@ -10,4 +10,5 @@ prompt.md
 .laaw/tasks/
 .laaw/workflow/
 .laaw/workbench/
+.laaw/config.json
 .pi/extensions/pi-permission-system/

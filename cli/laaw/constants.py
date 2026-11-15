@@ -135,3 +135,44 @@ NOT_A_DIRECTORY_MSG = "{target} is not a directory"
 NOT_IN_CHECKOUT_MSG = "{src} not found in the LAAW checkout"
 NO_SKILLS_MSG = "no skills found in {src}"
 GITIGNORE_UPDATED_MSG = "updated {path} (+ {entries})"
+
+# .laaw/config.json pointer (the only pointer to the central repo).
+CONFIG_FILE = "config.json"
+CONFIG_KEY_CENTRAL_REPO = "central_repo"
+CONFIG_KEY_PROJECT = "project"
+
+# Config error messages.
+CONFIG_MISSING_MSG = "config file not found: {path} - run `laaw setup` to create it"
+CONFIG_INVALID_JSON_MSG = "invalid JSON in config file: {path}"
+CONFIG_MISSING_KEY_MSG = "config file missing key: {path} ({key})"
+AUTO_PUSH_SKIPPED_MSG = "skipped sync push: {path} not found"
+
+# Task status command and the six accepted workflow statuses.
+COMMAND_STATUS = "status"
+TASK_STATUS_HELP = "set a task's status"
+ARG_STATUS = "status"
+STATUSES = (DEFAULT_STATUS, "planning", "in-progress", "propagating-context", DONE_STATUS, CANCELLED_STATUS)
+STATUS_SET_MSG = "status of {id} -> {status}"
+INVALID_STATUS_MSG = "invalid status: {status} (expected one of: {statuses})"
+
+# sync tasks: push/pull against the central repo.
+COMMAND_SYNC_TASKS = "tasks"
+SYNC_TASKS_HELP = "push/pull the task ledger to/from the central repo"
+ARG_SUBACTION = "subaction"
+STORE_TRUE = "store_true"
+COMMAND_PUSH = "push"
+COMMAND_PULL = "pull"
+PUSH_HELP = "push the local tasks to the central repo"
+PULL_HELP = "pull tasks from the central repo"
+ARG_FORCE = "force"
+FORCE_HELP = "replace a non-empty local tasks directory"
+
+# sync tasks messages.
+CENTRAL_MISSING_MSG = "central repo not found: {path} - create it with `laaw setup`"
+CENTRAL_TASKS_MISSING_MSG = "central tasks directory not found: {path}"
+LOCAL_TASKS_MISSING_MSG = "no local tasks directory: {path}"
+PULL_REFUSED_MSG = "local tasks directory is not empty: {path} - use --force to replace it"
+PUSHED_MSG = "pushed {project} -> {central}"
+PULLED_MSG = "pulled {central} -> {project}"
+GIT_COMMIT_MSG = "sync: {project} task ledger"
+STATUS_HELP = f"one of: {COMMA_SPACE.join(STATUSES)}"
