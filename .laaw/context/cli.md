@@ -1,6 +1,6 @@
 # CLI (`cli/laaw/`)
 
-Python 3 package, standard library only, one public class per file; tests in `cli/tests/` (`unittest`). Entry points: `bin/laaw.sh` (Linux) and `bin/laaw.ps1` (Windows), which set `PYTHONPATH` to the `cli/` directory and run `python -m laaw`; the manual equivalent from the checkout is `PYTHONPATH=cli python3 -m laaw`.
+Python 3 package, standard library only, one public class per file; tests in `cli/tests/` (`unittest`). Entry points: `bin/laaw` (Linux) and `bin/laaw.ps1` (Windows), which set `PYTHONPATH` to the `cli/` directory and run `python -m laaw`; the manual equivalent from the checkout is `PYTHONPATH=cli python3 -m laaw`.
 
 ## Command surface (`cli.py` — `Cli`)
 

@@ -2,7 +2,7 @@
 
 Read this file at the start of every session. It is the reference for how the agent works in this project.
 
-The LAAW CLI is invoked as `laaw` — from `PATH`, one of the LAAW checkout's `bin/` scripts (`laaw.sh` on Linux, `laaw.ps1` on Windows), or `PYTHONPATH=cli python3 -m laaw` from the checkout. Commands below are shown as `laaw …`.
+The LAAW CLI is invoked as `laaw` — from `PATH`, one of the LAAW checkout's `bin/` scripts (`laaw` on Linux, `laaw.ps1` on Windows), or `PYTHONPATH=cli python3 -m laaw` from the checkout. Commands below are shown as `laaw …`.
 
 LAAW is not a project management solution — it is a workflow for the user to work with the agent. Tasks are done sequentially, not in parallel, by a single agent. The tasks folder is git-ignored in the project repo (plans are working documents); the task ledger is shared across machines through the central-repo sync, so one project's tasks are identical on every machine that pulls them. The workflow folder is also git-ignored: it is a copy of the LAAW checkout's `workflow.md`, which stays the source of truth. If you want parallel agents, give each agent its own git worktree and bootstrap the project in each one.
 

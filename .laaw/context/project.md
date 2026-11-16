@@ -6,7 +6,7 @@ It is not a project management solution — it is a way for a user to work with 
 
 ## Tech stack
 
-- Python 3 CLI package (`cli/laaw/`), stdlib only — no manifest, no dependencies; tests in `cli/tests/`. Entry points: `bin/laaw.sh` / `bin/laaw.ps1`, or `PYTHONPATH=cli python3 -m laaw` from the checkout.
+- Python 3 CLI package (`cli/laaw/`), stdlib only — no manifest, no dependencies; tests in `cli/tests/`. Entry points: `bin/laaw` / `bin/laaw.ps1`, or `PYTHONPATH=cli python3 -m laaw` from the checkout.
 - Everything else is markdown: `workflow.md` (source of truth), `skills/` (skill definitions), `README.md` (user documentation).
 
 ## Repository layout
@@ -14,7 +14,7 @@ It is not a project management solution — it is a way for a user to work with 
 | Path | What it is |
 |---|---|
 | `cli/` | The `laaw` CLI package (`cli/laaw/`) + tests (`cli/tests/`) |
-| `bin/` | CLI entry points: `laaw.sh` (Linux), `laaw.ps1` (Windows) |
+| `bin/` | CLI entry points: `laaw` (Linux), `laaw.ps1` (Windows) |
 | `workflow/workflow.md` | Source of truth for the workflow; read by the agent at the start of every session |
 | `skills/` | The five LAAW skills (canonical source) |
 | `README.md` | User-facing documentation |

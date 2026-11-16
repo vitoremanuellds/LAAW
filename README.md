@@ -19,14 +19,14 @@ LAAW is not a project management solution — it is a workflow for the user to w
 | File | Purpose |
 |---|---|
 | `cli/` | The `laaw` CLI (Python package, stdlib only) + `cli/tests/` |
-| `bin/` | Entry points: `laaw.sh` (Linux), `laaw.ps1` (Windows) |
+| `bin/` | Entry points: `laaw` (Linux), `laaw.ps1` (Windows) |
 | `workflow/workflow.md` | Condensed workflow reference, read by the agent at the start of every session |
 | `skills/` | The workflow skills: `plan-task`, `implement-task`, `propagate-context`; plus optional `bootstrap-project` and `gather-context` |
 | `README.md` | This documentation |
 
 ## Using the CLI
 
-The CLI is invoked as `laaw` — from `PATH` (if you added the checkout's `bin/` to it), the checkout's `bin/laaw.sh` (Linux) or `bin/laaw.ps1` (Windows), or `PYTHONPATH=cli python3 -m laaw` from the checkout.
+The CLI is invoked as `laaw` — from `PATH` (if you added the checkout's `bin/` to it), the checkout's `bin/laaw` (Linux) or `bin/laaw.ps1` (Windows), or `PYTHONPATH=cli python3 -m laaw` from the checkout.
 
 | Command | What it does |
 |---|---|

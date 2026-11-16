@@ -110,7 +110,7 @@ from .setup.workflow import WorkflowSync
 class Cli:
     """Argument parsing and command dispatch for the LAAW CLI.
 
-    Entry points: `bin/laaw.sh`, `bin/laaw.ps1`, and `python -m laaw`
+    Entry points: `bin/laaw`, `bin/laaw.ps1`, and `python -m laaw`
     (with the `cli/` directory on `PYTHONPATH`).
     """
 
