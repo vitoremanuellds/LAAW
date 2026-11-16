@@ -2,7 +2,9 @@
 
 Read this file at the start of every session. It is the reference for how the agent works in this project.
 
-LAAW is not a project management solution — it is a workflow for the user to work with the agent. Tasks are done sequentially, not in parallel, by a single agent. The tasks folder is git-ignored for that reason, so tasks and IDs are unique per user. The workflow folder is also git-ignored: it is a copy of the LAAW checkout's `workflow.md`, which stays the source of truth. If you want parallel agents, give each agent its own git worktree and bootstrap the project in each one.
+The LAAW CLI is invoked as `laaw` — from `PATH`, one of the LAAW checkout's `bin/` scripts (`laaw.sh` on Linux, `laaw.ps1` on Windows), or `PYTHONPATH=cli python3 -m laaw` from the checkout. Commands below are shown as `laaw …`.
+
+LAAW is not a project management solution — it is a workflow for the user to work with the agent. Tasks are done sequentially, not in parallel, by a single agent. The tasks folder is git-ignored in the project repo (plans are working documents); the task ledger is shared across machines through the central-repo sync, so one project's tasks are identical on every machine that pulls them. The workflow folder is also git-ignored: it is a copy of the LAAW checkout's `workflow.md`, which stays the source of truth. If you want parallel agents, give each agent its own git worktree and bootstrap the project in each one.
 
 ## Principles
 
@@ -10,58 +12,56 @@ LAAW is not a project management solution — it is a workflow for the user to w
 2. **Human gates.** The human approves the plan, then the implementation, then the propagated context. Never skip a gate.
 3. **Notes are recorded by tag.** The task folder's `notes.md` holds tagged notes: deviations from the approved plan, gotchas, decisions, api changes, conventions, progression (where work stopped), and context-updates (what propagation needs to write).
 4. **Context propagates.** After implementation, the information the task created is written back into the context files.
-5. **Files stay small.** Any file inside `.ai/` larger than 1000 words is split into smaller files (roughly 1250 tokens, an order-of-magnitude estimate). The entry point links unidirectionally to its children; children do not link back. This rule applies only to files inside `.ai/`, not to project code, and does not apply to `workflow/workflow.md` itself — it is the session entry point and is always read in full.
+5. **Files stay small.** Any file inside `.laaw/` larger than 1000 words is split into smaller files (roughly 1250 tokens, an order-of-magnitude estimate). The entry point links unidirectionally to its children; children do not link back. This rule applies only to files inside `.laaw/`, not to project code, and does not apply to `workflow/workflow.md` itself — it is the session entry point and is always read in full.
 
 ## Layout
 
-All agent-generated files live in `.ai/`:
+All agent-generated files live in `.laaw/`:
 
 ```
-.ai/
+.laaw/
 ├── workflow/workflow.md    # this file
+├── config.json             # optional central-repo pointer (git-ignored; written by `laaw setup`)
 ├── context/
 │   ├── _index.md           # context index
-│   ├── _index_{N}.md       # index overflow (one file per split piece)
 │   └── {name}.md           # context files, descriptive names
-└── tasks/                  # task plans (git-ignored by default)
-    ├── _tasks.md           # master task table (top-level tasks)
-    ├── _tasks_{N}.md       # task table overflow
-    └── t02_add-auth/       # task folder (simple and supertask alike)
+└── tasks/                  # task ledger (git-ignored; synced to the central repo)
+    ├── _tasks.md           # generated task table (top-level tasks) — never hand-edit
+    └── {id}_{slug}/        # task folder (simple and supertask alike)
+        ├── meta.json       # ledger record: id, status, name, description, type, dependencies
         ├── task.md         # task plan
-        ├── task_{name}.md  # plan attachments (one per split piece)
+        ├── task_{name}.md # plan attachments (one per split piece)
         ├── notes.md        # tagged notes (deviations, gotchas, decisions, api,
         │                     # conventions, progression, context-updates); required, initially empty
         ├── notes_{N}.md    # notes overflow
-        ├── subtasks.md     # supertasks only: subtask table
+        ├── _subtasks.md  # supertasks only: generated subtask table — never hand-edit
         ├── staged.md       # supertasks only: staging for subtask context
         ├── staged_{name}.md # staged overflow
-        └── t02.1_jwt-service/  # subtask folder
-            ├── task.md
-            ├── task_{name}.md
-            ├── notes.md
-            └── notes_{N}.md
+        └── {id}_{slug}/   # subtask folder (nested inside the parent's), same file set
 ```
 
-## Task table (`.ai/tasks/_tasks.md`)
+## Task ledger (`.laaw/tasks/`)
 
-A markdown table with one row per **top-level** task (subtasks are listed in their supertask's `subtasks.md`):
+The ledger is a `meta.json` file in every task folder: `id`, `status`, `name`, `description`, `type`, `dependencies`. The markdown tables are **generated views** of the ledger — `_tasks.md` at the top level (top-level tasks) and `_subtasks.md` inside each supertask's folder (its subtasks). They are never hand-edited; the CLI regenerates them:
 
 | ID | Status | Name | Description | Type | Dependencies |
 |---|---|---|---|---|---|
-| t01 | done | Add login | Adds a login endpoint… | simple | — |
-| t02 | in-progress | Add auth | Full authentication module… | supertask | — |
+| 3kqA1fX2 | done | Add login | Adds a login endpoint… | simple | — |
+| 4mN8bY7c | in-progress | Add auth | Full authentication module… | supertask | — |
 
-- IDs are sequential: next ID = `max(existing) + 1`.
-- Description ≤ 180 characters.
-- Type is `simple` or `supertask`.
+- IDs are creation timestamps: base36 of epoch milliseconds (8 characters until ~2115, lexicographic = chronological). `laaw task add` assigns the ID — no computing or scanning.
+- Folders are named `{id}_{slug}`; the slug is the task name lowercased with non-alphanumerics as hyphens.
+- Subtasks are registered under their parent (`laaw task add … --parent <id>`) and live in a folder nested inside the parent's folder.
+- Description ≤ 180 characters. Type is `simple` or `supertask`.
+- Rebuild the tables from the ledger: `laaw tasks render`.
 
 ### Statuses
 
-Every task — simple task, supertask, or subtask — has a status. Subtasks keep their status in the supertask's `subtasks.md`, top-level tasks in `_tasks.md`:
+Every task — simple task, supertask, or subtask — has a status, held in its `meta.json`. Status changes go through `laaw task status <id> <status>` — it regenerates the tables and auto-pushes to the central repo when `.laaw/config.json` exists (prints a skip note when it does not):
 
 | Status | Meaning |
 |---|---|
-| `not-planned` | only registered in the table, no plan file exists |
+| `not-planned` | only registered in the ledger, no plan file exists |
 | `planning` | the plan file exists and is being iterated with the user |
 | `in-progress` | the plan is approved and the agent is implementing |
 | `propagating-context` | the implementation is approved and the agent is propagating the context |
@@ -76,11 +76,12 @@ Every task folder — simple task, supertask, or subtask — contains:
 
 | File | When | Content |
 |---|---|---|
-| `task.md` | always | the plan: Title, Description, Context, In scope / Out of scope, Steps, Validations; for supertasks it also links `subtasks.md`, `notes.md`, and (once created) `staged.md` |
+| `meta.json` | always | the ledger record: `id`, `status`, `name`, `description`, `type`, `dependencies` |
+| `task.md` | always | the plan: Title, Description, Context, In scope / Out of scope, Steps, Validations; for supertasks it also links `_subtasks.md`, `notes.md`, and (once created) `staged.md` |
 | `task_{name}.md` | when `task.md` outgrows 1000 words | plan attachments, one per split piece, linked from `task.md` |
 | `notes.md` | always | tagged notes: deviations, gotchas, decisions, api, conventions, progression, context-updates; required, initially empty |
 | `notes_{N}.md` | when `notes.md` overflows | notes overflow, numbered |
-| `subtasks.md` | supertasks only | the subtask table, like `_tasks.md` but for its subtasks |
+| `_subtasks.md` | supertasks only | the generated subtask table, like `_tasks.md` but for its subtasks; created by `task add` and kept current by the CLI |
 | `staged.md` | supertasks, created on first subtask propagation | staging area for subtask context, appended to during propagation |
 | `staged_{name}.md` | when `staged.md` overflows | staged overflow, descriptive names |
 
@@ -98,13 +99,13 @@ Notes are recorded under these tags (one section per tag, as needed):
 | `api` | New or changed API surface (endpoints, function signatures, data shapes) |
 | `conventions` | Patterns, naming, or style choices adopted that future tasks should follow |
 | `progression` | Where the implementation stopped (which step, what state) — so a resumed session knows where to pick up |
-| `context-updates` | What needs to be written into `.ai/context/` during propagation (new modules, changed architecture, obsolete files) |
+| `context-updates` | What needs to be written into `.laaw/context/` during propagation (new modules, changed architecture, obsolete files) |
 
-## Context files (`.ai/context/`)
+## Context files (`.laaw/context/`)
 
 The project's wiki: architecture, mission, tech stack, modules, decisions. Descriptive filenames, no IDs.
 
-`.ai/context/_index.md` is a table; the agent reads the index first, then only the relevant files:
+`.laaw/context/_index.md` is a table; the agent reads the index first, then only the relevant files:
 
 | Name | Description | Status |
 |---|---|---|
@@ -118,11 +119,12 @@ Keeping context current is part of propagation: files a task changed are updated
 ## Rules
 
 - **Dependencies gate implementation.** Never implement a task whose dependencies are not `done`. If asked, refuse and name the unsatisfied dependencies.
-- **Registering ≠ planning.** Registering a task = adding its row to `_tasks.md`. Planning = creating its folder. For simple tasks and supertasks, do both in one swoop. For subtasks, never: a subtask folder is only created when the user explicitly asks.
-- **Approved plans are immutable.** After a plan is approved, the only mutable files in the task folder are `notes.md` (and, for supertasks, `subtasks.md`). `staged.md` is the staging file and is appended to during propagation. If a plan turns out to be unimplementable, the agent stops, notifies the user, and the user must re-plan the whole task with the agent (the status goes back to `planning`). When the re-planned task is approved again, the agent reports its dependent tasks so the user can check the new plan still satisfies them.
-- **Cancellation never unblocks.** A cancelled dependency can never become `done`, so its dependents are blocked forever unless the user acts on them. The agent never cascades cancellation: it reports the dependent tasks and the user decides for each (cancel it too, re-plan it without the dependency, or replace the dependency with a new task). Dependencies live in the table's Dependencies column, which is the mutable state ledger — re-pointing a dependency is a table edit.
-- **Git.** `laaw.py sync workflow` adds `.ai/tasks/` and `.ai/workflow/` to `.gitignore`. Only `.ai/context/` is committed.
-- **Splitting.** Any `.ai/` file over 1000 words (≈1250 tokens, an order-of-magnitude estimate) is split (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `_tasks_{N}.md` and `_index_{N}.md` are numbered; `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece.
+- **Registration ≠ planning.** Registering a task = `laaw task add` (ledger record + folder + empty `notes.md`). Planning = writing the task's `task.md` plan file. For simple tasks and supertasks, do both in one swoop (and register a supertask's planned subtasks alongside it, via `--parent`). For subtasks, never in one swoop: their plan file is written only when the user explicitly asks to plan that subtask, and `staged.md` is never created ahead of time.
+- **Approved plans are immutable.** After a plan is approved, the only mutable files in the task folder are `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI). `staged.md` is the staging file and is appended to during propagation. If a plan turns out to be unimplementable, the agent stops, notifies the user, and the user must re-plan the whole task with the agent (the status goes back to `planning` — `laaw task status <id> planning`). When the re-planned task is approved again, the agent reports its dependent tasks so the user can check the new plan still satisfies them.
+- **Ledger edits go through the CLI.** The ledger (`meta.json` records) is edited only via `laaw task add|edit|delete|status`; never hand-edit `meta.json` or the generated tables. Re-pointing a dependency is a ledger edit (`laaw task edit <id> --add-dep <new> --remove-dep <old>`).
+- **Cancellation never unblocks.** A cancelled dependency can never become `done`, so its dependents are blocked forever unless the user acts on them. The agent never cascades cancellation: it reports the dependent tasks and the user decides for each (cancel it too, re-plan it without the dependency, or replace it with a new task).
+- **Git.** `laaw setup` (and `laaw sync workflow`) add `.laaw/tasks/` and `.laaw/workflow/` to the project's `.gitignore`. Only `.laaw/context/` is committed. The task ledger is shared across machines through the central-repo sync (`laaw sync tasks push|pull`); the `.laaw/config.json` pointer is the only pointer to the central repo, and the ledger is never shared by `git push` — the CLI never runs `git push` itself.
+- **Splitting.** Any `.laaw/` file over 1000 words (≈1250 tokens, an order-of-magnitude estimate) is split (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece. The generated tables are rebuilt whole by the CLI, so they never overflow.
 - **Simple vs supertask.** Classification is about complexity, not plan-file size. The agent works through the classification questions in `plan-task` (6 yes/no questions) to *recommend* a type; the user always has the final say and may override it (recording why). A Yes on questions 1–3 (2+ modules, design decisions that can't be listed up front, or steps that can't each pass validation on their own) is a hard signal for a supertask. A Yes only on questions 4–6 (public API/persistence/security/wire format, >200 lines / >5 files / >5 decisions, or >1 fix round) is a soft signal — present the reasoning and let the user decide at the plan gate. Plan-file size alone does not determine the type: a file that legitimately stays and outgrows 1000 words (a supertask's `task.md`, subtask folders, `staged.md`, or a simple plan whose split proposal was rejected) is split per **Splitting**.
 - **Sizing.** A task is sized to fit one 64k session — plan + implementation + propagation — and one honest review. The three stages can be run in separate sessions if needed (e.g. plan in one session, implement in the next); the budget below is the *ideal* single-session total. Change size is measured in lines of code: a split proposal fires if **any** of: >200 lines of net change with tests and fixtures counted in full; >5 files; >5 independent design decisions (counted in the plan's Steps); a change touching a public API, persistence/migration, security, or wire format; a verification pass (tests, build) that plausibly needs more than one fix round. The estimate must name the concrete files the lines land in — an estimate without file names is not an estimate — and show the per-stage session budget (order-of-magnitude estimates):
 
@@ -138,11 +140,11 @@ Keeping context current is part of propagation: files a task changed are updated
 
 ## Bootstrap (new projects)
 
-For a project that has no `.ai/` skeleton yet, run `bootstrap-project` first:
-1. Verify the skeleton exists (run `laaw.py sync workflow <project>` if not).
-2. Ground questions in the file tree + manifest/config files (if code exists); interview the user in batches of 2–3 questions (mission, stack, architecture, code design, paradigms).
-3. Write high-level context to `.ai/context/` (e.g. `project.md`, `architecture.md`).
-4. Optionally register a roadmap of `not-planned` tasks in `_tasks.md`.
+For a project that has no `.laaw/` skeleton yet, run `laaw setup <project>`: it copies the workflow files into `.laaw/workflow/`, the skills into `.agents/skills/`, maintains the LAAW marker section in the project's `AGENTS.md`, creates the central-repo project folder, and writes the `.laaw/config.json` pointer. Then run `bootstrap-project`:
+
+1. Ground questions in the file tree + manifest/config files (if code exists); interview the user in batches of 2–3 questions (mission, stack, architecture, code design, paradigms).
+2. Write high-level context to `.laaw/context/` (e.g. `project.md`, `architecture.md`).
+3. Optionally register a roadmap of `not-planned` tasks (`laaw task add` — registration only, no plan files).
 
 If the project has existing code that needs detailed module-level context beyond what the interview covers, run `gather-context` after bootstrap to read the actual code and fill in the context files.
 
@@ -152,23 +154,25 @@ If the project has existing code that needs detailed module-level context beyond
 
 ```
 1. PLAN
-   User asks to plan. Agent registers the task in _tasks.md (status `not-planned`),
-   creates the folder, and sets the status to `planning`.
+   User asks to plan. Agent registers the task (`laaw task add <name>`, status
+   `not-planned`), writes the plan into the task folder, and sets the status to
+   `planning` (`laaw task status <id> planning`).
    Iterate with the user until the plan is approved.
 
 2. IMPLEMENT
    User asks to implement.
-   If any dependency is not completed → refuse, name the dependencies.
+   If any dependency is not `done` → refuse, name the dependencies.
    Read context (task.md + Context-section files; for a subtask also the
-   supertask's task.md, notes.md, staged.md). Set status to `in-progress`.
+   supertask's task.md, notes.md, staged.md). Set status to `in-progress`
+   (`laaw task status <id> in-progress`).
    Implement the Steps in order: after each step, verify its resulting state and
    immediately write a progress note in notes.md under `progression`
    (one note per step, written to disk before the next step starts — not
    batched at the end).
    Iterate with the user until the implementation is approved.
    - User requests a change incompatible with the plan → note the deviation in notes.md under `deviations`.
-   - Plan turns out unimplementable → stop, notify the user, note the deviation. The user re-plans the whole task (status back to `planning`).
-   - User asks to abandon or cancel the task → mark it `cancelled` in _tasks.md (or the supertask's subtasks.md), stop the work, and scan _tasks.md and all supertask subtask tables for tasks that depend on it. Report them to the user — they will never unblock — and let the user decide for each: cancel it too, re-plan it without the dependency, or replace the dependency with a new task. Never cancel dependents automatically.
+   - Plan turns out unimplementable → stop, notify the user, note the deviation. The user re-plans the whole task (status back to `planning` via `laaw task status`).
+   - User asks to abandon or cancel the task → `laaw task status <id> cancelled`, stop the work, and scan `_tasks.md` and all supertask `_subtasks.md` for tasks that depend on it. Report them to the user — they will never unblock — and let the user decide for each: cancel it too, re-plan it without the dependency, or replace it (re-point the dependency via `laaw task edit`). Never cancel dependents automatically.
    - Resuming a stopped implementation → read notes.md (`progression` tag) and, if git is available, `git diff` to reconcile; continue from the recorded step.
 
 3. PROPAGATE CONTEXT
@@ -178,19 +182,21 @@ If the project has existing code that needs detailed module-level context beyond
    - subtask → the supertask's `staged.md`
    - simple task → the context files (create new, update existing, mark obsolete)
    Present the propagated changes and stop, waiting for the user's explicit
-   approval in a later message. Only then: status → done.
+   approval in a later message. Only then: `laaw task status <id> done`.
 ```
 
 ### Supertask
 
 ```
-1. PLAN the supertask: register in _tasks.md, create folder with task.md and subtasks.md.
+1. PLAN the supertask: register it (`laaw task add <name> --type supertask`),
+   create the folder with task.md and the subtask overview.
    Iterate until approved.
 
 2. For each subtask (in order):
    User explicitly asks to plan the subtask (default: one at a time; the user may
-   ask to plan several or all in advance). Planning a subtask sets the
-   supertask's row in _tasks.md to `in-progress` right away.
+   ask to plan several or all in advance). Register it if not yet registered
+   (`laaw task add <name> --parent <id>`). Planning a subtask sets the
+   supertask's status to `in-progress` right away.
    Then run IMPLEMENT and PROPAGATE, with propagation going to the supertask's
    `staged.md`.
 
@@ -202,8 +208,8 @@ If the project has existing code that needs detailed module-level context beyond
 
 Use the skills installed for this workflow:
 
-- `plan-task` — register and plan a task, or plan a subtask of an existing supertask; decides simple vs supertask.
+- `plan-task` — register and plan a task (via `laaw task add`), or plan a subtask of an existing supertask; decides simple vs supertask.
 - `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
-- `bootstrap-project` — for a new project: ground questions in file tree + manifest, interview the user in batches, write high-level context to `.ai/context/`, optionally register a roadmap of `not-planned` tasks. Detailed code reading is deferred to `gather-context`.
-- `gather-context` — build or refresh the `.ai/context/` wiki: read file tree + manifest/config, ask the user (assumptions + questions), read files in batches (~2k words), write context files, user approves.
+- `bootstrap-project` — for a new project: ground questions in file tree + manifest, interview the user in batches, write high-level context to `.laaw/context/`, optionally register a roadmap of `not-planned` tasks. Detailed code reading is deferred to `gather-context`.
+- `gather-context` — build or refresh the `.laaw/context/` wiki: read file tree + manifest/config, ask the user (assumptions + questions), read files in batches (~2k words), write context files, user approves.
 - `propagate-context` — gather information from notes.md and code changes, read the context index, write context back (staged.md for subtasks, context files for simple tasks), respect splitting limits, keep context task-agnostic, user approves before status → done.

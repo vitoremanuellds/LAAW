@@ -5,30 +5,28 @@ description: Use when the user asks to plan or create a task, or to plan a subta
 
 # Plan Task
 
-Read `.ai/workflow/workflow.md` first if you have not read it this session.
+Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 
 ## Steps
 
 1. Understand the task the user described. State your assumptions about scope, boundaries, edge cases, and non-goals explicitly, and iterate with the user until they confirm or correct them. Do this every time — a detailed prompt still leaves implicit decisions.
 2. Gather context before touching the codebase:
-   - Read `.ai/context/_index.md`. For each row, decide *relevant*, *not relevant*, or *unsure*, with a one-line reason. Read every relevant file; for *unsure* rows, check the file's first lines to resolve them.
+   - Read `.laaw/context/_index.md`. For each row, decide *relevant*, *not relevant*, or *unsure*, with a one-line reason. Read every relevant file; for *unsure* rows, check the file's first lines to resolve them.
    - Only after that, read codebase files — and only what you still cannot answer from context.
    - If no row is relevant, say so explicitly in the plan's Context section instead of silently jumping to code.
    - If the context is missing or stale for the task's scope, note it in the plan's Context section.
 3. Decide what kind of planning this is:
    - **Subtask** — the user asks to plan a subtask of an existing supertask. Work inside the supertask's folder; do not create a new top-level task.
    - **New simple task / new supertask** — classify using the Simple vs supertask criteria below.
-4. Compute the ID:
-   - New task: from `.ai/tasks/_tasks.md`, `max(existing IDs) + 1`. If the table does not exist, create it with the table header.
-   - Subtask: `t{0N}.{next}` (zero-padded, e.g. `t02.1`), read from the supertask's `subtasks.md`.
-5. Register the task (add the row only; no status change yet):
-   - New task: add a row to `_tasks.md` with ID, Status `not-planned`, Name, Description (≤ 180 chars), Type (`simple` or `supertask`), Dependencies.
-   - Subtask: its row already exists in the supertask's `subtasks.md` (add it if missing) with Status `not-planned`.
-6. Create the task folder and set the status to `planning`:
-   - Simple task: `.ai/tasks/t{0N}_task-name/` with `task.md` and an empty `notes.md`. Set its status to `planning` in `_tasks.md`.
-   - Supertask: `.ai/tasks/t{0N}_task-name/` with `task.md`, `subtasks.md` listing its subtasks, and an empty `notes.md`. Set its status to `planning` in `_tasks.md`. Do NOT create subtask folders or `staged.md` yet — subtask folders are only created when the user asks for them, and `staged.md` is created on first subtask propagation.
-   - Subtask: `.ai/tasks/t{0N}_supertask-name/t{0N}.{n}_subtask-name/` with `task.md` and an empty `notes.md`. Set its status to `planning` in the supertask's `subtasks.md`, and set the owning supertask's status to `in-progress` in `_tasks.md` (if it is not already `in-progress`). That status change is the only touch on `_tasks.md` allowed when planning a subtask.
-   - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (IDs increment), and confirm with the user before creating more than one folder.
+4. Register the task with the CLI — no ID computation: `laaw task add` assigns the ID (a base36 epoch-millisecond timestamp):
+   - New task: `laaw task add <name> [--description <text>] [--type supertask] [--deps <comma-separated IDs>]`. Creates the folder `{id}_{slug}/` with `meta.json` (status `not-planned`), an empty `notes.md`, and — for a supertask — a stub `_subtasks.md`.
+   - Subtask: `laaw task add <name> --parent <supertask-id>` — the folder nests inside the parent's, and the parent's generated `_subtasks.md` lists it.
+   - Description ≤ 180 chars; the CLI rejects unknown dependency IDs.
+5. Write the plan file and set the status:
+   - Simple task: write `task.md` into the task folder (the template, step 7), then `laaw task status <id> planning`.
+   - Supertask: write `task.md` with the subtask overview, then `laaw task status <id> planning`. Register each planned subtask with `laaw task add <name> --parent <id>` — registration only: folder + `meta.json` with status `not-planned`, no plan file (each subtask's plan is written only when the user asks to plan it). Do NOT create `staged.md` — it is created on first subtask propagation.
+   - Subtask (one the user explicitly asked to plan): register it first if not yet registered (step 4 with `--parent`), write `task.md` into the nested folder, then `laaw task status <id> planning`. Additionally set the owning supertask to `in-progress` (`laaw task status <supertask-id> in-progress`) if it is not already — that is the only touch on the supertask allowed when planning a subtask.
+   - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (the CLI assigns each ID), and confirm with the user before creating more than one plan folder.
    - A `task.md` that outgrows 1000 words and must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md` (see the Splitting rule).
 7. `task.md` follows the template in `task-template.md` (same folder): the fixed section order (Title → Sizing), per-section jobs, style rules, and kind markers live there — write the plan against it. It is the direct door to context: whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan under 1000 words; a plan that must stay and outgrows 1000 words is split into `task_{name}.md` attachment files linked from `task.md` (see the Splitting rule).
    - `notes.md` is required and starts empty.
@@ -43,7 +41,7 @@ Work through each question in order. A **Yes** pushes toward supertask; a **No**
 
 | # | Question | Yes → | No → |
 |---|---|---|---|
-| 1 | Does the work touch **2+ modules/layers** defined in `.ai/context/`? | strong signal for supertask | neutral — single-module, lean toward simple |
+| 1 | Does the work touch **2+ modules/layers** defined in `.laaw/context/`? | strong signal for supertask | neutral — single-module, lean toward simple |
 | 2 | Does it require **design decisions the user must make that cannot be listed up front** in one plan? | strong signal for supertask | neutral — decisions are known, lean toward simple |
 | 3 | Can it **not** be split into steps that each pass validation on their own (failing mid-task would leave the project failing its own validations)? | strong signal for supertask | neutral — steps are independently validatable, lean toward simple |
 | 4 | Does it touch a **public API, persistence/migration, security, or wire format**? | leans supertask (or at least a split proposal) | neutral |
@@ -79,5 +77,5 @@ The stages can be run in separate sessions if needed (e.g. plan in one session, 
 
 - Keep `task.md` under 1000 words. A file that must stay and outgrows 1000 words is split into `task_{name}.md` attachments linked from `task.md`. (Plan-file size alone does not determine simple vs supertask — see the classification questions above.)
 - Subtask folders are only created when the user explicitly asks to plan that subtask — never on your own initiative.
-- Context before codebase: read `.ai/context/_index.md` first, then only the files that look relevant to the task's scope, and only then read codebase files.
+- Context before codebase: read `.laaw/context/_index.md` first, then only the files that look relevant to the task's scope, and only then read codebase files.
 - Present the plan to the user. Iterate with the user until the plan is approved. Do not start implementing.

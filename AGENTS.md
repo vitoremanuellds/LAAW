@@ -1,7 +1,8 @@
+<!-- laaw:begin -->
 ## Workflow
 
 This project uses LAAW. Before doing any task work, read
-`.ai/workflow/workflow.md` and follow it. For planning, implementation, and
+`.laaw/workflow/workflow.md` and follow it. For planning, implementation, and
 context propagation, use the `plan-task`, `implement-task`, and
 `propagate-context` skills.
 
@@ -28,3 +29,5 @@ After executing a tool call, briefly explain:
 - If a tool fails or returns unexpected results, explain the issue before deciding how to proceed.
 - Use tool results to determine the next action rather than blindly following the original plan.
 - Avoid repeating information already communicated.
+
+<!-- laaw:end -->

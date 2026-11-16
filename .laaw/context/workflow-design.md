@@ -7,14 +7,15 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 1. **Plan before code.** Every task gets a plan file; a human approves it before implementation starts.
 2. **Human gates.** The human approves the plan, the implementation, and the propagated context. Gates are never skipped.
 3. **Notes are recorded by tag.** The task folder's `notes.md` holds tagged notes: deviations, gotchas, decisions, api, conventions, progression, context-updates.
-4. **Context propagates.** After implementation, what the task created is written back into `.ai/context/`.
-5. **Files stay small.** Any file inside `.ai/` over 1000 words is split; the entry point links one-way to its children. Does not apply to project code or to `workflow.md` itself.
+4. **Context propagates.** After implementation, what the task created is written back into `.laaw/context/`.
+5. **Files stay small.** Any file inside `.laaw/` over 1000 words is split; the entry point links one-way to its children. Does not apply to project code or to `workflow.md` itself.
 
 ## Task structure
 
-- Top-level tasks are rows in `.ai/tasks/_tasks.md`: ID (sequential), status, name, description (≤180 chars), type (`simple` or `supertask`), dependencies.
-- Every task has a folder: `task.md` (the plan), `notes.md` (always, initially empty), and overflow files (`task_{name}.md`, `notes_{N}.md`) when a file outgrows 1000 words.
-- Supertasks additionally have `subtasks.md` (subtask table), `staged.md` (staging for subtask context, created on first subtask propagation), and subtask folders. Subtask context is staged, not written to context directly.
+- The ledger is one `meta.json` per task folder: ID (a base36 epoch-ms timestamp assigned by `laaw task add` — never computed by hand), status, name, description (≤180 chars), type (`simple` or `supertask`), dependencies. Folders are `{id}_{slug}`, nested under the parent for subtasks.
+- `_tasks.md` and each supertask's `_subtasks.md` are generated views of the ledger — never hand-edited. Edits go through `laaw task add|edit|delete|status`; `laaw tasks render` regenerates the tables.
+- Every task folder has `meta.json` + `notes.md` (always, initially empty), plus `task.md` once planned and overflow files (`task_{name}.md`, `notes_{N}.md`) when a file outgrows 1000 words.
+- Supertasks additionally have `_subtasks.md` (generated subtask table), `staged.md` (staging for subtask context, created on first subtask propagation), and subtask folders. Subtask context is staged, not written to context directly.
 
 ## Statuses
 
@@ -22,9 +23,9 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 
 ## The loop
 
-1. **PLAN** — register the task (row in `_tasks.md`), create the folder, status `planning`; iterate with the user until the plan is approved. Approved plans are immutable — after approval, only `notes.md` (and `subtasks.md` for supertasks) is mutable. If a plan turns out unimplementable, the user re-plans the whole task (status back to `planning`).
-2. **IMPLEMENT** — check dependencies are `done` (refuse otherwise); implement the steps in order; write a `progression` note in `notes.md` after each step, to disk before the next step. Deviations go under `deviations`. Cancellation: mark `cancelled`, stop, report dependent tasks (they never unblock; the user decides for each: cancel, re-plan without the dependency, or replace it). Resuming: read `progression` notes + `git diff` and continue.
-3. **PROPAGATE CONTEXT** — gather from `notes.md` (context-updates, api, decisions, conventions) and the code changes; write into the supertask's `staged.md` (subtask) or the context files (simple task); present to the user; only explicit approval sets status `done`.
+1. **PLAN** — register the task (`laaw task add`), create the plan, status `planning` (via `laaw task status`); iterate with the user until the plan is approved. Approved plans are immutable — after approval, only `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI) is mutable. If a plan turns out unimplementable, the user re-plans the whole task (status back to `planning`).
+2. **IMPLEMENT** — check dependencies are `done` (refuse otherwise); implement the steps in order; write a `progression` note in `notes.md` after each step, to disk before the next step. Deviations go under `deviations`. Cancellation: `laaw task status <id> cancelled`, stop, report dependent tasks (they never unblock; the user decides for each: cancel, re-plan without the dependency, or replace it). Resuming: read `progression` notes + `git diff` and continue.
+3. **PROPAGATE CONTEXT** — gather from `notes.md` (context-updates, api, decisions, conventions) and the code changes; write into the supertask's `staged.md` (subtask) or the context files (simple task); present to the user; only explicit approval sets status `done` (via `laaw task status` — which auto-pushes the ledger when a central-repo pointer exists).
 
 ## Simple vs supertask
 

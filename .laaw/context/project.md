@@ -6,23 +6,26 @@ It is not a project management solution — it is a way for a user to work with 
 
 ## Tech stack
 
-- Single-file Python 3 CLI (`laaw.py`), stdlib only — no manifest, no dependencies.
+- Python 3 CLI package (`cli/laaw/`), stdlib only — no manifest, no dependencies; tests in `cli/tests/`. Entry points: `bin/laaw.sh` / `bin/laaw.ps1`, or `PYTHONPATH=cli python3 -m laaw` from the checkout.
 - Everything else is markdown: `workflow.md` (source of truth), `skills/` (skill definitions), `README.md` (user documentation).
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `laaw.py` | CLI entry point; bootstraps the workflow into a project |
-| `workflow.md` | Source of truth for the workflow; read by the agent at the start of every session |
+| `cli/` | The `laaw` CLI package (`cli/laaw/`) + tests (`cli/tests/`) |
+| `bin/` | CLI entry points: `laaw.sh` (Linux), `laaw.ps1` (Windows) |
+| `workflow/workflow.md` | Source of truth for the workflow; read by the agent at the start of every session |
 | `skills/` | The five LAAW skills (canonical source) |
 | `README.md` | User-facing documentation |
-| `.ai/context/` | This wiki; the only `.ai/` part that is committed |
-| `.ai/workflow/`, `.ai/tasks/`, `.ai/workbench/` | Per-user, git-ignored; `.ai/workflow/workflow.md` is a synced copy of the root `workflow.md` |
+| `pyrightconfig.json` | Type-checker config |
+| `.laaw/context/` | This wiki; the only `.laaw/` part that is committed |
+| `.laaw/workflow/`, `.laaw/tasks/` | Per-machine, git-ignored; `.laaw/workflow/workflow.md` is a synced copy of `workflow/workflow.md` |
+| `.laaw/config.json` | Optional central-repo pointer (written by `laaw setup`); git-ignored |
 | `.agents/skills/` | Synced copy of `skills/` for the local agent; git-ignored |
 | `.pi/extensions/pi-permission-system/` | User-local permission config; not project content |
 
-Git policy: `.ai/tasks/` and `.ai/workflow/` are git-ignored (plans are working documents, IDs are unique per user); `.ai/context/` is committed so fresh agent sessions or other people start with the right context. Parallel agents run in separate git worktrees, each with its own bootstrapped `.ai/`.
+Git policy: `.laaw/tasks/` and `.laaw/workflow/` are git-ignored (plans are working documents; the ledger syncs to a central repo); `.laaw/context/` is committed so fresh agent sessions or other people start with the right context. `.laaw/config.json` (the central-repo pointer) is git-ignored. Parallel agents run in separate git worktrees, each with its own bootstrapped `.laaw/`.
 
 ## Workflow overview
 
@@ -30,8 +33,8 @@ Git policy: `.ai/tasks/` and `.ai/workflow/` are git-ignored (plans are working 
 
 ## Skills
 
-The five skills live in `skills/` and are synced into a project (`.agents/skills/` or `~/.agents/skills/`) with `laaw.py sync skills <path>`. See `skills.md`.
+The five skills live in `skills/` and are synced into a project (`.agents/skills/` or `~/.agents/skills/`) with `laaw sync skills <path>` (or `laaw setup <path>`). See `skills.md`.
 
 ## CLI
 
-`laaw.py` provides two subcommands. See `cli.md` for details.
+The `laaw` CLI provides `sync` (workflow / skills / tasks), `task` (add / edit / delete / status), `tasks render`, and `setup`. See `cli.md` for details.

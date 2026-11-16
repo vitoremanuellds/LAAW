@@ -19,7 +19,7 @@ Plan files (`task.md`) follow this template. Section order is fixed; `Behavior` 
 2. **`## Description`** — what and why, 1–2 lines; the table row stays ≤ 180 chars and matches it.
 3. **`## Decisions`** — one line per plan-gate decision: `topic: chosen option`. Unconfirmed items get an `unconfirmed: ...` line.
 4. **`## Context`** — the direct door to context; whoever implements reads these first. Bullet lead-ins:
-   - `Context files:` — `.ai/context/` files with relative paths, one-line reason each; note missing/stale context.
+   - `Context files:` — `.laaw/context/` files with relative paths, one-line reason each; note missing/stale context.
    - `Codebase:` — codebase files worth reading up front, one-line reason each.
    - `Stale:` — `none`, or which context files are outdated and what supersedes them.
 5. **`## Behavior`** *(optional)* — the spec of the finished project, before any code: interface surface (flags, outputs, exit codes, files created), state and rules (order, idempotency, prompts, refusals), interaction with existing parts, never-contracts. Group under `###` subtopics by concern. Omit for behavior-light tasks — the Steps' `Result` lines then carry the verifiable state.
@@ -38,4 +38,4 @@ Plan files (`task.md`) follow this template. Section order is fixed; `Behavior` 
 
 - **Simple task** — no extras.
 - **Subtask** — `Context` lists the supertask's `task.md`, `notes.md`, and `staged.md` (if it exists).
-- **Supertask** — `task.md` links `subtasks.md` (and `staged.md` once created); `Steps` is a subtask overview; subtask folders exist only when the user asks for them.
+- **Supertask** — `task.md` links `_subtasks.md` (and `staged.md` once created); `Steps` is a subtask overview; subtask plan files exist only when the user asks to plan them.
