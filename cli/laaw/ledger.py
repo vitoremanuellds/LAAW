@@ -290,7 +290,7 @@ class Ledger:
         for m in tasks:
             deps = COMMA_SPACE.join(m.dependencies) if m.dependencies else EMPTY
             rows.append(TABLE_ROW.format(id=m.id, status=m.status, name=m.name, description=m.description, type=m.type, deps=deps))
-        return TABLE_HEADER + NEWLINE.join(rows)
+        return TABLE_HEADER + NEWLINE.join(rows) + NEWLINE
 
     @staticmethod
     def _fail(message: str) -> None:

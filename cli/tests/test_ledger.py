@@ -286,6 +286,7 @@ class LedgerRenderTests(unittest.TestCase):
             content = (Path(tmp) / ".laaw" / "tasks" / "_tasks.md").read_text()
             self.assertIn(a.id, content)
             self.assertIn(b.id, content)
+            self.assertNotIn("|\n\n|", content)
 
     def test_given_supertask_with_sub_when_render_then_subtasks_md_has_row(self) -> None:
         # Arrange

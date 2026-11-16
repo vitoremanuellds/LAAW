@@ -112,7 +112,7 @@ CANCELLED_STATUS = "cancelled"
 # Formatting pieces used by the ledger.
 HYPHEN = "-"
 COMMA_SPACE = ", "
-TABLE_ROW = "| {id} | {status} | {name} | {description} | {type} | {deps} |\n"
+TABLE_ROW = "| {id} | {status} | {name} | {description} | {type} | {deps} |"
 
 # Ledger table header (shared by _tasks.md and _subtasks.md).
 TABLE_HEADER = (
