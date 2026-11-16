@@ -169,6 +169,79 @@ FORCE_HELP = "replace a non-empty local tasks directory"
 
 # sync tasks messages.
 CENTRAL_MISSING_MSG = "central repo not found: {path} - create it with `laaw setup`"
+
+# setup command.
+COMMAND_SETUP = "setup"
+SETUP_HELP = "bootstrap a project: workflow, skills, AGENTS.md, config pointer, central repo"
+SETUP_PATH_HELP = "path to the project to set up (default: current directory)"
+ARG_WORKFLOW = "workflow"
+WORKFLOW_OPT_HELP = "workflow destination (default: .laaw/workflow/)"
+ARG_SKILLS = "skills"
+SKILLS_OPT_HELP = "skills destination (default: .agents/skills)"
+ARG_NO_AGENTS_MD = "no-agents-md"
+NO_AGENTS_MD_HELP = "skip the AGENTS.md marker section"
+ARG_TASKS_REPO = "tasks-repo"
+TASKS_REPO_HELP = "central repo path (created if missing)"
+ARG_TASKS_DIR = "tasks-dir"
+TASKS_DIR_HELP = "project folder in the central repo (skips project selection)"
+DEFAULT_SKILLS_DEST = ".agents/skills"
+
+# AGENTS.md marker section.
+AGENTS_MD_FILE = "AGENTS.md"
+AGENTS_MD_BEGIN = "<!-- laaw:begin -->"
+AGENTS_MD_END = "<!-- laaw:end -->"
+AGENTS_MD_CONTENT = """## Workflow
+
+This project uses LAAW. Before doing any task work, read
+`.laaw/workflow/workflow.md` and follow it. For planning, implementation, and
+context propagation, use the `plan-task`, `implement-task`, and
+`propagate-context` skills.
+
+## Tool Usage Transparency
+
+Before executing a tool call, briefly explain:
+
+- **Reason:** Why the tool is necessary.
+- **Action:** What the tool will do.
+- **Expected outcome:** What information or result you expect, if predictable.
+
+After executing a tool call, briefly explain:
+
+- **Result:** What the tool returned and what it means.
+- **Evaluation:** Whether the result matched expectations.
+- **Issues:** Any errors, unexpected behavior, or limitations.
+
+### Guidelines
+
+- Keep explanations concise and factual. Prefer 1\u20133 sentences.
+- Do not narrate obvious or trivial operations.
+- For multiple related tool calls, a single explanation may cover the entire batch.
+- Do not invent expected outcomes when they are uncertain.
+- If a tool fails or returns unexpected results, explain the issue before deciding how to proceed.
+- Use tool results to determine the next action rather than blindly following the original plan.
+- Avoid repeating information already communicated.
+"""
+AGENTS_MD_SECTION = f"{AGENTS_MD_BEGIN}{NEWLINE}{AGENTS_MD_CONTENT}{NEWLINE}{AGENTS_MD_END}{NEWLINE}"
+AGENTS_MD_CREATED_MSG = "created {path} with the LAAW section"
+AGENTS_MD_UPDATED_MSG = "updated LAAW section in {path}"
+AGENTS_MD_APPENDED_MSG = "appended LAAW section to {path}"
+AGENTS_MD_SKIPPED_MSG = "AGENTS.md skipped (not requested)"
+
+# setup central prompts and messages.
+CENTRAL_PATH_PROMPT = "central repo path (empty to skip): "
+PROJECTS_HEADER = "existing projects in {central}:"
+PROJECT_SELECT_PROMPT = "pick a number, or 0 for a new project: "
+NEW_PROJECT_PROMPT = "new project name (default {default}): "
+SELECTED_PROJECT_MSG = "selected project: {project}"
+NEW_PROJECT_MSG = "new project: {project}"
+CENTRAL_SKIPPED_MSG = "central setup skipped (no config pointer written)"
+PROJECT_CREATED_MSG = "central project created: {path}"
+POINTER_WRITTEN_MSG = "config pointer written: {path}"
+SETUP_COMMIT_MSG = "setup: create {project}"
+COMMIT_MADE_MSG = "committed central repo: {path}"
+COMMIT_SKIPPED_MSG = "staging clean: commit skipped"
+NO_GIT_COMMIT_MSG = "not a git repo: no commit ({path})"
+
 CENTRAL_TASKS_MISSING_MSG = "central tasks directory not found: {path}"
 LOCAL_TASKS_MISSING_MSG = "no local tasks directory: {path}"
 PULL_REFUSED_MSG = "local tasks directory is not empty: {path} - use --force to replace it"

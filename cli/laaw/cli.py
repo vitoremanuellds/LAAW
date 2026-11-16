@@ -15,6 +15,11 @@ Subcommands:
   task status <id> <status>  Set a task's status, regenerate the tables, and
                         auto-push to the central repo when .laaw/config.json
                         exists.
+  setup [project]           Bootstrap a project: workflow files, skills,
+                        AGENTS.md marker section, .laaw/config.json pointer,
+                        central-repo project folder (created if needed).
+                        Options: --workflow, --skills, --no-agents-md,
+                        --tasks-repo, --tasks-dir.
 """
 
 from __future__ import annotations
@@ -25,6 +30,19 @@ from pathlib import Path
 
 from .constants import (
     ADD_DEP_HELP,
+    ARG_NO_AGENTS_MD,
+    ARG_SKILLS,
+    ARG_TASKS_DIR,
+    ARG_TASKS_REPO,
+    ARG_WORKFLOW,
+    COMMAND_SETUP,
+    NO_AGENTS_MD_HELP,
+    SETUP_HELP,
+    SETUP_PATH_HELP,
+    SKILLS_OPT_HELP,
+    TASKS_DIR_HELP,
+    TASKS_REPO_HELP,
+    WORKFLOW_OPT_HELP,
     AUTO_PUSH_SKIPPED_MSG,
     ARG_FORCE,
     ARG_STATUS,
@@ -84,6 +102,7 @@ from .config import Config, ConfigError
 from .ledger import Ledger
 from .paths import Paths
 from .sync.tasks import TasksSync
+from .setup.setup import Setup
 from .setup.skills import SkillsSync
 from .setup.workflow import WorkflowSync
 
@@ -119,6 +138,8 @@ class Cli:
             self._dispatch_task(args)
         elif args.command == COMMAND_TASKS:
             self._dispatch_tasks(args)
+        elif args.command == COMMAND_SETUP:
+            self._dispatch_setup(args)
 
     def _dispatch_task(self, args: argparse.Namespace) -> None:
         ledger = Ledger(Path().resolve() / ".laaw" / "tasks")
@@ -150,6 +171,16 @@ class Cli:
     def _dispatch_tasks(self, args: argparse.Namespace) -> None:
         if args.action == "render":
             Ledger(Path().resolve() / ".laaw" / "tasks").render()
+
+    def _dispatch_setup(self, args: argparse.Namespace) -> None:
+        Setup(self._paths).run(
+            target=Path(getattr(args, ARG_PATH)),
+            workflow=getattr(args, ARG_WORKFLOW),
+            skills=getattr(args, ARG_SKILLS),
+            no_agents_md=getattr(args, ARG_NO_AGENTS_MD),
+            tasks_repo=getattr(args, ARG_TASKS_REPO),
+            tasks_dir=getattr(args, ARG_TASKS_DIR),
+        )
 
     def _dispatch_sync_tasks(self, args: argparse.Namespace) -> None:
         config = self._load_config()
@@ -235,6 +266,20 @@ class Cli:
             default=False,
             help=FORCE_HELP,
         )
+
+        # setup subcommand
+        p_setup = sub.add_parser(COMMAND_SETUP, help=SETUP_HELP)
+        p_setup.add_argument(
+            ARG_PATH,
+            nargs=NARGS_OPTIONAL,
+            default=DEFAULT_CURRENT_DIR,
+            help=SETUP_PATH_HELP,
+        )
+        p_setup.add_argument(f"--{ARG_WORKFLOW}", dest=ARG_WORKFLOW, nargs="?", default=None, help=WORKFLOW_OPT_HELP)
+        p_setup.add_argument(f"--{ARG_SKILLS}", dest=ARG_SKILLS, nargs="?", default=None, help=SKILLS_OPT_HELP)
+        p_setup.add_argument(f"--{ARG_NO_AGENTS_MD}", dest=ARG_NO_AGENTS_MD, action=STORE_TRUE, default=False, help=NO_AGENTS_MD_HELP)
+        p_setup.add_argument(f"--{ARG_TASKS_REPO}", dest=ARG_TASKS_REPO, nargs="?", default=None, help=TASKS_REPO_HELP)
+        p_setup.add_argument(f"--{ARG_TASKS_DIR}", dest=ARG_TASKS_DIR, nargs="?", default=None, help=TASKS_DIR_HELP)
 
         return parser
 

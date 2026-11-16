@@ -1,0 +1,158 @@
+"""Unit tests for the Setup orchestrator."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from laaw.constants import (
+    AGENTS_MD_BEGIN,
+    CENTRAL_PATH_PROMPT,
+    CONFIG_FILE,
+    DOT_LAAW_DIR,
+    TASKS_INDEX_FILE,
+    WORKFLOW_FOLDER,
+)
+from laaw.paths import Paths
+from laaw.setup.setup import Setup
+
+
+def _fake_checkout(root: Path) -> Paths:
+    (root / "workflow").mkdir(parents=True)
+    (root / "workflow" / "workflow.md").write_text("workflow source\n")
+    (root / "skills" / "demo").mkdir(parents=True)
+    (root / "skills" / "demo" / "SKILL.md").write_text("# demo\n")
+    return Paths(root)
+
+
+def _read_pointer(target: Path) -> dict[str, str]:
+    return json.loads((target / DOT_LAAW_DIR / CONFIG_FILE).read_text())
+
+
+class SetupTest(unittest.TestCase):
+    def test_given_flags_when_run_then_all_artifacts_created(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+
+            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+
+            self.assertTrue((target / DOT_LAAW_DIR / WORKFLOW_FOLDER / "workflow.md").is_file())
+            self.assertTrue((target / DOT_LAAW_DIR / "tasks" / TASKS_INDEX_FILE).is_file())
+            self.assertTrue((target / DOT_LAAW_DIR / "context" / "_index.md").is_file())
+            self.assertTrue((target / ".agents" / "skills" / "demo" / "SKILL.md").is_file())
+            self.assertIn(AGENTS_MD_BEGIN, (target / "AGENTS.md").read_text())
+            self.assertTrue((central / "myproj" / "tasks").is_dir())
+            pointer = _read_pointer(target)
+            self.assertEqual(pointer["project"], "myproj")
+            self.assertEqual(Path(pointer["central_repo"]), central)
+
+    def test_given_setup_project_when_run_again_then_markers_once_and_config_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+
+            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+            pointer_before = (target / DOT_LAAW_DIR / CONFIG_FILE).read_text()
+            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+
+            content = (target / "AGENTS.md").read_text()
+            self.assertEqual(content.count(AGENTS_MD_BEGIN), 1)
+            self.assertEqual((target / DOT_LAAW_DIR / CONFIG_FILE).read_text(), pointer_before)
+
+    def test_given_skip_prompt_when_run_then_no_config_written(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+
+            Setup(paths, prompt=lambda q: "").run(target)
+
+            self.assertFalse((target / DOT_LAAW_DIR / CONFIG_FILE).exists())
+            self.assertTrue((target / "AGENTS.md").is_file())
+
+    def test_given_workflow_flag_when_run_then_custom_dest_used(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+
+            Setup(paths, prompt=lambda q: "p").run(target, workflow=str(target / "wf"), tasks_repo=str(central))
+
+            self.assertTrue((target / "wf" / "workflow.md").is_file())
+            self.assertFalse((target / DOT_LAAW_DIR / WORKFLOW_FOLDER).exists())
+
+    def test_given_no_agents_md_when_run_then_no_agents_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+
+            Setup(paths, prompt=lambda q: "p").run(target, no_agents_md=True, tasks_repo=str(central))
+
+            self.assertFalse((target / "AGENTS.md").exists())
+
+    def test_given_existing_project_when_run_then_pick_by_number(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+            (central / "existing" / "tasks").mkdir(parents=True)
+
+            Setup(paths, prompt=lambda q: "1").run(target, tasks_repo=str(central))
+
+            self.assertEqual(_read_pointer(target)["project"], "existing")
+
+    def test_given_tasks_dir_flag_when_run_then_no_project_prompt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+
+            def prompt(question: str) -> str:
+                raise AssertionError("prompt not expected: " + question)
+
+            Setup(paths, prompt=prompt).run(target, tasks_repo=str(central), tasks_dir="fixed")
+
+            self.assertEqual(_read_pointer(target)["project"], "fixed")
+            self.assertTrue((central / "fixed" / "tasks").is_dir())
+
+    def test_given_existing_config_when_run_then_no_central_prompt(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            (target / DOT_LAAW_DIR).mkdir(parents=True)
+            (target / DOT_LAAW_DIR / CONFIG_FILE).write_text(json.dumps({"central_repo": str(root / "central"), "project": "p"}))
+            central = root / "central"
+            (central / "p" / "tasks").mkdir(parents=True)
+
+            def prompt(question: str) -> str:
+                if question == CENTRAL_PATH_PROMPT:
+                    raise AssertionError("central path prompt was asked: " + question)
+                return "1"
+
+            Setup(paths, prompt=prompt).run(target)
+
+            self.assertEqual(_read_pointer(target)["project"], "p")
+
+
+if __name__ == "__main__":
+    unittest.main()

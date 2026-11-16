@@ -42,11 +42,11 @@ class WorkflowSync:
     def __init__(self, paths: Paths) -> None:
         self._paths = paths
 
-    def sync(self, target: Path) -> None:
+    def sync(self, target: Path, dest: Path | None = None) -> None:
         if not target.is_dir():
             self._fail(NOT_A_DIRECTORY_MSG.format(target=target))
 
-        dest = target / DOT_LAAW_DIR / WORKFLOW_FOLDER
+        dest = (target / DOT_LAAW_DIR / WORKFLOW_FOLDER) if dest is None else dest
         dest.mkdir(parents=True, exist_ok=True)
         for name in WORKFLOW_FILES:
             src = self._paths.workflow_dir / name
