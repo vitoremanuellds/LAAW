@@ -10,8 +10,8 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 ## Steps
 
 1. Understand the task the user described. State your assumptions about scope, boundaries, edge cases, and non-goals explicitly, and iterate with the user until they confirm or correct them. Do this every time — a detailed prompt still leaves implicit decisions.
-2. Gather context before touching the codebase:
-   - Read `.laaw/context/_index.md`. For each row, decide *relevant*, *not relevant*, or *unsure*, with a one-line reason. Read every relevant file; for *unsure* rows, check the file's first lines to resolve them.
+2. Gather context before touching the codebase — **index-first is a hard precondition**:
+   - Read `.laaw/context/_index.md` **first**, before any other context file or codebase file. For each row, decide *relevant*, *not relevant*, or *unsure*, with a one-line reason. Read every relevant file; for *unsure* rows, check the file's first lines to resolve them.
    - Only after that, read codebase files — and only what you still cannot answer from context.
    - If no row is relevant, say so explicitly in the plan's Context section instead of silently jumping to code.
    - If the context is missing or stale for the task's scope, note it in the plan's Context section.
@@ -22,13 +22,14 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
    - New task: `laaw task add <name> [--description <text>] [--type supertask] [--deps <comma-separated IDs>]`. Creates the folder `{id}_{slug}/` with `meta.json` (status `not-planned`), an empty `notes.md`, and — for a supertask — a stub `_subtasks.md`.
    - Subtask: `laaw task add <name> --parent <supertask-id>` — the folder nests inside the parent's, and the parent's generated `_subtasks.md` lists it.
    - Description ≤ 180 chars; the CLI rejects unknown dependency IDs.
-5. Write the plan file and set the status:
-   - Simple task: write `task.md` into the task folder (the template, step 7), then `laaw task status <id> planning`.
+5. Before writing any plan, read the template: open `task-template.md` (same folder as this skill) and follow it — fixed section order (Title → Sizing), per-section jobs, style rules, and kind markers. Do not write `task.md` until you have read it.
+6. Write the plan file and set the status:
+   - Simple task: write `task.md` into the task folder (the template, step 5 above), then `laaw task status <id> planning`.
    - Supertask: write `task.md` with the subtask overview, then `laaw task status <id> planning`. Register each planned subtask with `laaw task add <name> --parent <id>` — registration only: folder + `meta.json` with status `not-planned`, no plan file (each subtask's plan is written only when the user asks to plan it). Do NOT create `staged.md` — it is created on first subtask propagation.
    - Subtask (one the user explicitly asked to plan): register it first if not yet registered (step 4 with `--parent`), write `task.md` into the nested folder, then `laaw task status <id> planning`. Additionally set the owning supertask to `in-progress` (`laaw task status <supertask-id> in-progress`) if it is not already — that is the only touch on the supertask allowed when planning a subtask.
    - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (the CLI assigns each ID), and confirm with the user before creating more than one plan folder.
    - A `task.md` that outgrows 1000 words and must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md` (see the Splitting rule).
-7. `task.md` follows the template in `task-template.md` (same folder): the fixed section order (Title → Sizing), per-section jobs, style rules, and kind markers live there — write the plan against it. It is the direct door to context: whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan under 1000 words; a plan that must stay and outgrows 1000 words is split into `task_{name}.md` attachment files linked from `task.md` (see the Splitting rule).
+7. The written `task.md` follows the template read in step 5: it is the direct door to context — whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan under 1000 words; a plan that must stay and outgrows 1000 words is split into `task_{name}.md` attachment files linked from `task.md` (see the Splitting rule).
    - `notes.md` is required and starts empty.
 
 ## Simple vs supertask

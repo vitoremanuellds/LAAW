@@ -114,6 +114,25 @@ The project's wiki: architecture, mission, tech stack, modules, decisions. Descr
 
 Context files describe the project's current state, not its history: they never mention task IDs, task names, or task files. If `_index.md` outgrows 1000 words it overflows into `_index_{N}.md`, numbered.
 
+### Structure
+
+Every context file starts with a `## Resume` block — the triage surface: reading only it tells an agent whether to open the file.
+
+```
+## Resume
+- Covers: <one line — what this file describes>
+- Entry points: <files / commands / modules a reader starts from>
+- State: <one line — what is true now; the triage fact>
+```
+
+- 3 required bullets; optional bullets allowed up to 8 lines total including the header.
+- Every edit to a context file must keep its Resume accurate (Covers / Entry points / State).
+- `## Resume` is the only mandatory section and always comes first. Body sections are free descriptive `##` names (e.g. `Structure`, `Command surface`, `Protocol`, `Conventions`) — no fixed list.
+- Style: short one-fact bullets; tables for enumerations.
+- Content: current state only — module boundaries, entry points, conventions, protocols, API surface, cross-file pointers (relative paths inside `.laaw/context/`). Never: task IDs/names/files, history, plans, one-off decisions not yet reflected in state.
+- ≤1000 words; split per the Splitting rule (entry links one-way to children).
+- On every edit: update the file's Resume and its `_index.md` `Description` row — the `Description` column mirrors the file's Resume `Covers` line.
+
 Keeping context current is part of propagation: files a task changed are updated; files a task made obsolete are marked not valid in the index. The `gather-context` skill builds or refreshes the context wiki by reading the project's code in batches; run it after bootstrap (for new projects) or whenever the code has changed significantly and the context is stale.
 
 ## Rules
@@ -155,7 +174,9 @@ If the project has existing code that needs detailed module-level context beyond
 ```
 1. PLAN
    User asks to plan. Agent registers the task (`laaw task add <name>`, status
-   `not-planned`), writes the plan into the task folder, and sets the status to
+   `not-planned`). **Index-first is a hard precondition:** read `.laaw/context/_index.md`
+   before any other context or codebase file. Read the skill's `task-template.md`
+   before writing the plan. Write the plan into the task folder, and set the status to
    `planning` (`laaw task status <id> planning`).
    Iterate with the user until the plan is approved.
 
@@ -177,10 +198,15 @@ If the project has existing code that needs detailed module-level context beyond
 
 3. PROPAGATE CONTEXT
    Agent gathers information from the task's notes.md (context-updates, api,
-   decisions, conventions tags) and the actual code changes; reads the context
-   index and relevant context files; writes the information back:
-   - subtask → the supertask's `staged.md`
+   decisions, conventions tags) and the actual code changes — **the only sources of
+   truth; never conversation memory**. Reads the context index first, then relevant
+   context files. Writes the information back (kind dispatch is unmissable):
+   - subtask → the supertask's `staged.md` only, **never** to `.laaw/context/`
    - simple task → the context files (create new, update existing, mark obsolete)
+   Prevention: confirm the kind before writing; a subtask must not land in context
+   files. Recovery: if a subtask's context was already written into context files,
+   record the deviation in that subtask's notes.md and route it through the
+   supertask's final propagation.
    Present the propagated changes and stop, waiting for the user's explicit
    approval in a later message. Only then: `laaw task status <id> done`.
 ```
@@ -208,8 +234,8 @@ If the project has existing code that needs detailed module-level context beyond
 
 Use the skills installed for this workflow:
 
-- `plan-task` — register and plan a task (via `laaw task add`), or plan a subtask of an existing supertask; decides simple vs supertask.
+- `plan-task` — register and plan a task (via `laaw task add`), or plan a subtask of an existing supertask; index-first reading is a hard precondition, reads `task-template.md` before writing the plan; decides simple vs supertask.
 - `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
 - `bootstrap-project` — for a new project: ground questions in file tree + manifest, interview the user in batches, write high-level context to `.laaw/context/`, optionally register a roadmap of `not-planned` tasks. Detailed code reading is deferred to `gather-context`.
-- `gather-context` — build or refresh the `.laaw/context/` wiki: read file tree + manifest/config, ask the user (assumptions + questions), read files in batches (~2k words), write context files, user approves.
-- `propagate-context` — gather information from notes.md and code changes, read the context index, write context back (staged.md for subtasks, context files for simple tasks), respect splitting limits, keep context task-agnostic, user approves before status → done.
+- `gather-context` — build or refresh the `.laaw/context/` wiki: read file tree + manifest/config, ask the user (assumptions + questions), index-first before reading, read files in batches (~2k words), write context files, user approves.
+- `propagate-context` — gather information from notes.md and code changes only (never conversation memory), read the context index first, write context back with an unmissable kind dispatch (staged.md for subtasks, never to context files; context files for simple tasks) plus a prevention check and recovery procedure, respect splitting limits, keep context task-agnostic, user approves before status → done.

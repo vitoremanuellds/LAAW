@@ -1,5 +1,10 @@
 # Workflow design
 
+## Resume
+- Covers: summary of `workflow.md`'s mechanisms — ledger, generated tables, task loop, statuses, context-file structure, sizing.
+- Entry points: `workflow/workflow.md` (source of truth; always read in full), the Loops and Rules sections within it.
+- State: current — includes the Resume-block context spec and the hardened preconditions (index-first, template reading, staged-vs-direct prevention/recovery, source-of-truth).
+
 Summary of the mechanisms in `workflow.md` (source of truth; always read in full). LAAW organizes agent work as a per-task loop with human gates.
 
 ## Principles
@@ -25,7 +30,13 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 
 1. **PLAN** — register the task (`laaw task add`), create the plan, status `planning` (via `laaw task status`); iterate with the user until the plan is approved. Approved plans are immutable — after approval, only `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI) is mutable. If a plan turns out unimplementable, the user re-plans the whole task (status back to `planning`).
 2. **IMPLEMENT** — check dependencies are `done` (refuse otherwise); implement the steps in order; write a `progression` note in `notes.md` after each step, to disk before the next step. Deviations go under `deviations`. Cancellation: `laaw task status <id> cancelled`, stop, report dependent tasks (they never unblock; the user decides for each: cancel, re-plan without the dependency, or replace it). Resuming: read `progression` notes + `git diff` and continue.
-3. **PROPAGATE CONTEXT** — gather from `notes.md` (context-updates, api, decisions, conventions) and the code changes; write into the supertask's `staged.md` (subtask) or the context files (simple task); present to the user; only explicit approval sets status `done` (via `laaw task status` — which auto-pushes the ledger when a central-repo pointer exists).
+3. **PROPAGATE CONTEXT** — gather from `notes.md` (context-updates, api, decisions, conventions) and the actual code changes — **the only sources of truth; never conversation memory**. Reads the context index first. Writes back with an unmissable kind dispatch: subtask → the supertask's `staged.md` only (never to `.laaw/context/`); simple task → the context files. A prevention check confirms the kind before writing; a recovery procedure routes any subtask context already written into context files through final propagation. Present to the user; only explicit approval sets status `done` (via `laaw task status` — which auto-pushes the ledger when a central-repo pointer exists).
+
+The PLAN step also carries two hard preconditions: **index-first** — read `.laaw/context/_index.md` before any other context or codebase file — and **template reading** — read the skill's `task-template.md` before writing the plan.
+
+## Context files structure
+
+Every `.laaw/context/` file starts with a mandatory `## Resume` block — 3 required bullets (`Covers` / `Entry points` / `State`), up to 5 optional, 8 lines max including the header. It is the triage surface: reading only it tells an agent whether to open the file. `## Resume` is the only mandatory section and always comes first; body sections are free descriptive names. Style: short one-fact bullets, tables for enumerations. Content: current state only (module boundaries, entry points, conventions, protocols, API surface, cross-file pointers) — never task IDs/names/files, history, plans, or one-off decisions not yet reflected in state. ≤1000 words per file; split per the Splitting rule. On every edit: keep the Resume accurate and mirror its `Covers` line into the `_index.md` `Description` column.
 
 ## Simple vs supertask
 

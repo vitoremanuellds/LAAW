@@ -1,5 +1,10 @@
 # Project
 
+## Resume
+- Covers: LAAW's mission, tech stack, repository layout, and sync/git policy.
+- Entry points: `workflow/workflow.md` (session entry point), `cli/laaw/` (the CLI package), `skills/` (the five skills).
+- State: stable — Python 3 stdlib CLI plus markdown workflow/skills; `.laaw/context/` is the only committed part of `.laaw/`.
+
 LAAW (Local AI Agent Workflow) is a workflow for local AI agents running on limited hardware. It targets models of 9b–35b with a 64k token context window and structures the agent's work into small, reviewable, human-gated steps so a small model can reliably work on a codebase.
 
 It is not a project management solution — it is a way for a user to work with the agent. Tasks are done sequentially, by a single agent. Trivial changes (a typo, a one-line fix) skip the workflow entirely.

@@ -9,23 +9,25 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 
 ## Steps
 
-1. Identify the task and its kind:
-   - **Subtask** (folder lives inside a supertask folder) → propagate to the supertask's `staged.md` staging file.
-   - **Simple task** → propagate to the context files in `.laaw/context/`.
+1. Identify the task and its kind — **this dispatch is unmissable; it decides where everything lands**:
+   - **Subtask** (folder lives inside a supertask folder) → propagate to the supertask's `staged.md` staging file. **Never** to `.laaw/context/`.
+   - **Simple task** (top-level, not nested in a supertask) → propagate to the context files in `.laaw/context/`.
 
-2. Gather the information the implementation created, from:
+2. Gather the information the implementation created — **the only sources of truth are `notes.md` and the actual code changes, never conversation memory**:
    - The task's `notes.md` — especially the `context-updates`, `api`, `decisions`, and `conventions` tags.
    - The files listed in the plan's **Files touched** section (or `git diff` if available) to verify what was actually created or changed.
    - Describe the project's **current state**, not what a task did. Ignore trivia — context is for what a future agent needs.
 
 3. Read `.laaw/context/_index.md` first, then the relevant existing context files, to decide where the new information belongs.
 
-4. Write it back:
+4. Write it back — **prevention check first**: confirm the task's kind from step 1; a subtask's context goes to the supertask's `staged.md` only, and must never be written into `.laaw/context/` files in this pass.
    - **Subtask:** append the information to the supertask's `staged.md`. If the file does not exist, create it and link it from the **supertask's** `task.md`.
+   - **Recovery (deviation):** if a subtask's context was already written into `.laaw/context/` files (a deviation from the rule above), record the deviation in that subtask's `notes.md` under `deviations`, and route the content through the supertask's final propagation so it is reconciled — do not leave it stranded in the context files.
    - **Simple task:**
      - If the information belongs to an existing context file → update that file.
      - If it is genuinely new (a new module, a new decision) → create a new context file with a descriptive name (e.g. `auth-module.md`).
-     - Update `.laaw/context/_index.md`: add rows for new files, refresh descriptions of updated files, and set the Status column to `valid` for any file that was previously marked not valid but has now been rewritten.
+     - Every file created or updated carries a current `## Resume` block (`Covers` / `Entry points` / `State`) — create it if missing, keep it accurate if present.
+     - Update `.laaw/context/_index.md`: add rows for new files, refresh descriptions of updated files (the `Description` column mirrors each file's Resume `Covers` line), and set the Status column to `valid` for any file that was previously marked not valid but has now been rewritten.
      - If the task made a context file obsolete → mark its Status as not valid (or rewrite it to reflect the new reality).
    - **Supertask final propagation** (when all subtasks are done): take the content of the supertask's `staged.md` and distribute it into the context files as above.
 

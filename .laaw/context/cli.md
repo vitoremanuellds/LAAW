@@ -1,5 +1,10 @@
 # CLI (`cli/laaw/`)
 
+## Resume
+- Covers: the `cli/laaw/` CLI — command surface, modules, and the central-repo sync protocol.
+- Entry points: `bin/laaw` / `bin/laaw.ps1` (or `PYTHONPATH=cli python3 -m laaw`), `cli/laaw/cli.py` (`Cli` dispatch).
+- State: stable — stdlib-only; `CONTEXT_INDEX_TEMPLATE` now carries the Resume/index-mirror note for new projects.
+
 Python 3 package, standard library only, one public class per file; tests in `cli/tests/` (`unittest`). Entry points: `bin/laaw` (Linux) and `bin/laaw.ps1` (Windows), which set `PYTHONPATH` to the `cli/` directory and run `python -m laaw`; the manual equivalent from the checkout is `PYTHONPATH=cli python3 -m laaw`.
 
 ## Command surface (`cli.py` — `Cli`)
@@ -24,7 +29,7 @@ argparse dispatch; errors are `sys.exit("error: …")`.
 - **`config.py` — `Config(base)`**: reads the `.laaw/config.json` pointer (`{"central_repo": <path>, "project": <folder>}`); raises `ConfigError` on missing / malformed / incomplete, with a message pointing at `laaw setup`.
 - **`sync/tasks.py` — `TasksSync(central_repo, project, base)`**: `push()` — replace `<central>/<project>/tasks/` with a copy of the local tasks tree, then commit if the central repo is a git repo and staging is dirty. `pull(force)` — refuse a non-empty local tasks folder without `--force`; with `force`, rmtree + copy.
 - **`paths.py` — `Paths`**: resolves the LAAW checkout root and the source locations (`workflow/`, `skills/`).
-- **`constants.py`**: all string literals — the `meta.json` / template / gitignore content, status list, help strings, the AGENTS.md marker section, the `setup` prompts.
+- **`constants.py`**: all string literals — the `meta.json` / template / gitignore content, status list, help strings, the AGENTS.md marker section, the `setup` prompts. `CONTEXT_INDEX_TEMPLATE` seeds a missing `_index.md` (never regenerates an existing one) and carries a note that context files start with a `## Resume` block and the index `Description` column mirrors each file's Resume `Covers` line.
 - **`setup/`** — `WorkflowSync` (workflow files + skeleton + gitignore; `sync(target, dest=None)` — `dest` overrides the copy target for `--workflow`), `SkillsSync`, `AgentsMdSection.apply()` (marker section: replace between markers if present, append if the file has no markers, create the file if absent), `ConfigWriter` (write the pointer, `list_projects`, `create_project`, `commit_if_repo`), `Setup` (orchestrates `setup`: workflow → skills → AGENTS.md (skipped by `--no-agents-md`) → central-repo link → pointer write).
 - **`__main__.py`**: the `python -m laaw` entry point.
 

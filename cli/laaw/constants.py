@@ -14,6 +14,9 @@ TASKS_INDEX_TEMPLATE = """# Task table
 
 CONTEXT_INDEX_TEMPLATE = """# Context index
 
+Each context file starts with a `## Resume` block (Covers / Entry points / State).
+The `Description` column mirrors each file's Resume `Covers` line.
+
 | Name | Description | Status |
 |---|---|---|
 """

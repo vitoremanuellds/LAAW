@@ -1,5 +1,10 @@
 # Skills
 
+## Resume
+- Covers: the five LAAW skills — core task-loop skills (plan-task, implement-task, propagate-context) and optional bootstrap/gather-context.
+- Entry points: `skills/<name>/SKILL.md` (canonical), synced to `.agents/skills/`; each starts by reading `.laaw/workflow/workflow.md`.
+- State: current — hardened preconditions in force (index-first, template reading, staged-vs-direct prevention/recovery, source-of-truth); context-writing skills require a Resume block.
+
 LAAW ships five skills under `skills/`, synced into a project with `laaw sync skills <path>` (or `laaw setup <path>`; e.g. `<project>/.agents/skills` or `~/.agents/skills`). Every skill starts by reading `.laaw/workflow/workflow.md` if not yet read this session. All write only to `.laaw/` and stop at a human gate. A skill folder can hold auxiliary files beyond `SKILL.md` (e.g. `plan-task/task-template.md`), read on demand when the skill fires.
 
 Core (part of the task loop):
@@ -9,7 +14,8 @@ Core (part of the task loop):
 Used when the user asks to plan a task or a subtask of an existing supertask.
 
 - Iterates with the user on assumptions about scope, boundaries, edge cases, and non-goals.
-- Context before codebase: reads `.laaw/context/_index.md`, classifies each row as relevant / not relevant / unsure, reads relevant files, and only then reads codebase files.
+- **Index-first is a hard precondition:** reads `.laaw/context/_index.md` before any other context or codebase file; classifies rows relevant / not relevant / unsure, then reads only relevant files and codebase.
+- Reads the skill's `task-template.md` (same folder) before writing any `task.md`; steps are a contiguous 1–7.
 - Registers with `laaw task add <name>` — no ID computation: the CLI assigns a base36 epoch-ms ID and creates `{id}_{slug}/` (`meta.json` at `not-planned`, `notes.md`; `_subtasks.md` for supertasks) — then writes `task.md` and sets status to `planning` via `laaw task status`.
 - Subtasks register via `laaw task add <name> --parent <supertask-id>` (folder nested under the parent) and set status `planning` via `laaw task status`, which also sets the owning supertask `in-progress` — the only supertask touch allowed. Subtask plan files and `staged.md` are never created ahead of time.
 - `task.md` follows the skill's `task-template.md` (same folder): fixed section order Title → Sizing (incl. Decisions, optional Behavior, grouped Validations, Files touched table), style rules (short one-fact lines, nested sub-bullets for elaboration, boundaries-only In scope, verifiable Behavior bullets, named files in Sizing), and kind markers for simple/subtask/supertask.
@@ -35,8 +41,8 @@ Used when the user asks to implement an approved task or subtask.
 
 Used after an implementation is approved.
 
-- Subtask → appends to the supertask's `staged.md`; simple task → writes to `.laaw/context/`; supertask final propagation (all subtasks done) distributes `staged.md` into the context files.
-- Sources: the task's `notes.md` (context-updates, api, decisions, conventions) and the actual code changes (Files touched list or `git diff`) — not conversation memory.
+- **Unmissable kind dispatch + prevention check:** subtask → the supertask's `staged.md` only (never `.laaw/context/`); simple task → `.laaw/context/`; final propagation distributes `staged.md` into context files. A **recovery procedure** routes any subtask context already in context files through final propagation.
+- **Source of truth:** the task's `notes.md` and the actual code changes (Files touched / `git diff`) — never conversation memory.
 - Describes current state, not task history; never mentions task IDs, names, or files in `.laaw/context/`.
 - Reads `_index.md` and relevant context files first; updates existing files, creates new ones with descriptive names, marks obsolete files not valid, and refreshes the index.
 - Respects the 1000-word limit (split into `staged_{name}.md` / `_index_{N}.md` overflows).
