@@ -1,4 +1,4 @@
-"""Task ledger: meta.json per task folder, CRUD, and table generation."""
+"""Task ledger: a nested meta/ folder of per-task JSON records, CRUD, and table generation."""
 
 from __future__ import annotations
 
@@ -21,17 +21,17 @@ from .constants import (
     DEP_NOT_PRESENT_MSG,
     DELETED_TASK_MSG,
     INVALID_STATUS_MSG,
-
     DONE_STATUS,
     EMPTY,
     ERROR_PREFIX,
-    META_FILE,
+    META_FOLDER,
     NEWLINE,
     NOTES_FILE,
     NOTES_TEMPLATE,
     NOT_CANCELLED_MSG,
     NOT_FOUND_MSG,
     HYPHEN,
+    PARENT_NOT_PLANNED_MSG,
     PARENT_NOT_SUPERTASK_MSG,
     RENDERED_MSG,
     STATUSES,
@@ -80,7 +80,7 @@ def slugify(name: str) -> str:
 
 @dataclass
 class TaskMeta:
-    """One task's ledger record (the contents of meta.json)."""
+    """One task's ledger record (the contents of a <id>.json file)."""
 
     id: str
     status: str
@@ -88,23 +88,51 @@ class TaskMeta:
     description: str
     type: str
     dependencies: list[str] = field(default_factory=list)
-    folder: Path = Path()  # resolved path, not serialized; set on load/create
+    parent: str | None = None  # supertask ID for subtasks; None for top-level tasks
+    folder: Path = Path()  # resolved record path, not serialized; set on load/create
 
 
 class Ledger:
-    """Reads and writes the per-folder meta.json ledger under a tasks directory."""
+    """Reads and writes the nested meta/ ledger of per-task JSON records."""
 
     tasks_dir: Path
 
     def __init__(self, tasks_dir: Path) -> None:
         self.tasks_dir = tasks_dir
 
+    # --- record location helpers ---
+
+    def _meta_dir_for(self, parent_id: str | None) -> Path:
+        """The meta/ folder that holds records for tasks with the given parent.
+
+        Top-level tasks live in .laaw/tasks/meta/; a subtask's record lives in its
+        parent's working folder under meta/ (the parent must be planned).
+        """
+        if parent_id is None:
+            return self.tasks_dir / META_FOLDER
+        parent = self.get(parent_id)
+        base = self._base_for(parent.parent)  # top-level -> tasks_dir, else parent's folder
+        return base / f"{parent.id}_{slugify(parent.name)}" / META_FOLDER
+
+    def _record_path(self, task_id: str, parent_id: str | None) -> Path:
+        """The <id>.json path for a task with the given parent."""
+        return self._meta_dir_for(parent_id) / f"{task_id}.json"
+
+    def _base_for(self, parent_id: str | None) -> Path:
+        """The directory that contains a task's working folder (or its meta/)."""
+        if parent_id is None:
+            return self.tasks_dir
+        parent = self.get(parent_id)
+        return self._base_for(parent.parent) / f"{parent.id}_{slugify(parent.name)}"
+
+    # --- core API ---
+
     def scan(self) -> list[TaskMeta]:
-        """Walk the tasks directory and return all TaskMeta records."""
+        """Walk every meta/ folder and return all TaskMeta records."""
         results: list[TaskMeta] = []
         if not self.tasks_dir.is_dir():
             return results
-        for path in sorted(self.tasks_dir.rglob(META_FILE)):
+        for path in sorted(self.tasks_dir.rglob(f"**/{META_FOLDER}/*.json")):
             meta = self._load_meta(path)
             if meta is not None:
                 results.append(meta)
@@ -126,7 +154,7 @@ class Ledger:
         deps: list[str] | None = None,
         parent: str | None = None,
     ) -> TaskMeta:
-        """Create a new task folder with meta.json (+ notes.md, _subtasks.md)."""
+        """Register a task: write only its <id>.json record (no working folder)."""
         deps = deps or []
         for dep in deps:
             self.get(dep)  # raises if unknown
@@ -136,18 +164,11 @@ class Ledger:
             parent_meta = self.get(parent)
             if parent_meta.type != SUPERTASK_TYPE:
                 self._fail(PARENT_NOT_SUPERTASK_MSG.format(parent=parent))
+            if not self.is_planned(parent_meta.id):
+                self._fail(PARENT_NOT_PLANNED_MSG.format(parent=parent))
 
         existing_ids = {m.id for m in self.scan()}
         task_id = make_id(existing_ids)
-        slug = slugify(name)
-        folder_name = f"{task_id}_{slug}"
-
-        if parent_meta is not None:
-            folder = parent_meta.folder / folder_name
-        else:
-            folder = self.tasks_dir / folder_name
-
-        folder.mkdir(parents=True, exist_ok=False)
         meta = TaskMeta(
             id=task_id,
             status=DEFAULT_STATUS,
@@ -155,14 +176,28 @@ class Ledger:
             description=description,
             type=type,
             dependencies=list(deps),
-            folder=folder,
+            parent=parent,
+            folder=self._record_path(task_id, parent),
         )
         self._write_meta(meta)
-        (folder / NOTES_FILE).write_text(NOTES_TEMPLATE)
-        if type == SUPERTASK_TYPE:
-            (folder / SUBTASKS_FILE).write_text(TABLE_HEADER)
-        print(CREATED_TASK_MSG.format(folder=folder))
+        print(CREATED_TASK_MSG.format(record=meta.folder))
         return meta
+
+    def plan(self, task_id: str) -> TaskMeta:
+        """Create a registered task's working folder ({id}_{slug}/ + notes.md)."""
+        meta = self.get(task_id)
+        if self.is_planned(task_id):
+            self._fail(f"already planned: {task_id}")
+        folder = self._planned_folder(meta)
+        folder.mkdir(parents=True, exist_ok=False)
+        (folder / NOTES_FILE).write_text(NOTES_TEMPLATE)
+        if meta.type == SUPERTASK_TYPE:
+            (folder / SUBTASKS_FILE).write_text(TABLE_HEADER)
+        return meta
+
+    def is_planned(self, task_id: str) -> bool:
+        """True if the task has a working folder ({id}_{slug}/)."""
+        return self._planned_folder(self.get(task_id)).is_dir()
 
     def update(
         self,
@@ -173,25 +208,25 @@ class Ledger:
         add_dep: str | None = None,
         remove_dep: str | None = None,
     ) -> TaskMeta:
-        """Modify a task's meta.json in place."""
+        """Modify a task's record in place (moving the folder if it exists)."""
         meta = self.get(task_id)
-        folder = meta.folder
 
         if name is not None:
-            old_folder = folder
-            new_slug = slugify(name)
-            new_name = f"{meta.id}_{new_slug}"
-            new_folder = old_folder.parent / new_name
-            shutil.move(str(old_folder), str(new_folder))
+            planned_folder = self._planned_folder(meta)
+            if planned_folder is not None and planned_folder.is_dir():
+                new_slug = slugify(name)
+                new_folder = planned_folder.parent / f"{meta.id}_{new_slug}"
+                shutil.move(str(planned_folder), str(new_folder))
             meta.name = name
-            meta.folder = new_folder
 
         if description is not None:
             meta.description = description
 
         if type is not None:
+            folder = self._planned_folder(meta)
             if type == SUPERTASK_TYPE and meta.type == DEFAULT_TYPE:
-                (meta.folder / SUBTASKS_FILE).write_text(TABLE_HEADER)
+                if folder is not None and folder.is_dir():
+                    (folder / SUBTASKS_FILE).write_text(TABLE_HEADER)
             elif type == DEFAULT_TYPE and meta.type == SUPERTASK_TYPE:
                 children = self._children(meta.id)
                 if children:
@@ -214,7 +249,7 @@ class Ledger:
         return meta
 
     def delete(self, task_id: str) -> None:
-        """Delete a cancelled task and its entire folder tree."""
+        """Delete a cancelled task's record (+ working folder + nested records)."""
         meta = self.get(task_id)
         if meta.status != CANCELLED_STATUS:
             self._fail(NOT_CANCELLED_MSG.format(task_id=task_id, status=meta.status))
@@ -223,11 +258,14 @@ class Ledger:
         if live:
             ids = COMMA_SPACE.join(m.id for m in live)
             self._fail(STILL_DEPENDENT_MSG.format(ids=ids))
-        shutil.rmtree(str(meta.folder))
-        print(DELETED_TASK_MSG.format(folder=meta.folder))
+        folder = self._planned_folder(meta)
+        if folder is not None and folder.is_dir():
+            shutil.rmtree(str(folder))
+        meta.folder.unlink()
+        print(DELETED_TASK_MSG.format(record=meta.folder))
 
     def set_status(self, task_id: str, status: str) -> TaskMeta:
-        """Set a task's status in its meta.json (ID, name, deps untouched)."""
+        """Set a task's status in its record (ID, name, deps untouched)."""
         if status not in STATUSES:
             self._fail(INVALID_STATUS_MSG.format(status=status, statuses=COMMA_SPACE.join(STATUSES)))
         meta = self.get(task_id)
@@ -237,24 +275,34 @@ class Ledger:
         return meta
 
     def render(self) -> None:
-        """Regenerate _tasks.md and all _subtasks.md from meta.json data."""
+        """Regenerate _tasks.md and all _subtasks.md from the records."""
         tasks = self.scan()
-        top_level = [m for m in tasks if m.folder.parent == self.tasks_dir]
+        top_level = [m for m in tasks if m.parent is None]
         self.tasks_dir.mkdir(parents=True, exist_ok=True)
         (self.tasks_dir / TASKS_INDEX_FILE).write_text(self._table(top_level))
 
         for meta in tasks:
             if meta.type == SUPERTASK_TYPE:
-                children = [m for m in tasks if m.folder.parent == meta.folder]
-                sub_path = meta.folder / SUBTASKS_FILE
-                sub_path.write_text(self._table(children))
+                folder = self._planned_folder(meta)
+                if folder is not None and folder.is_dir():
+                    children = [m for m in tasks if m.parent == meta.id]
+                    (folder / SUBTASKS_FILE).write_text(self._table(children))
         print(RENDERED_MSG.format(path=self.tasks_dir / TASKS_INDEX_FILE))
 
     # --- private helpers ---
 
+    def _planned_folder(self, meta: TaskMeta) -> Path:
+        """The working folder path for a task (may not exist yet)."""
+        base = self._base_for(meta.parent)
+        return base / f"{meta.id}_{slugify(meta.name)}"
+
     def _load_meta(self, path: Path) -> TaskMeta | None:
         try:
             data = json.loads(path.read_text())
+            parent = data.get("parent")
+            if parent is None and path.parent != self.tasks_dir / META_FOLDER:
+                # infer parent from the enclosing working folder's ID prefix
+                parent = path.parent.parent.name.split(HYPHEN, 1)[0]
             return TaskMeta(
                 id=data["id"],
                 status=data["status"],
@@ -262,7 +310,8 @@ class Ledger:
                 description=data.get("description", EMPTY),
                 type=data.get("type", DEFAULT_TYPE),
                 dependencies=data.get("dependencies", []),
-                folder=path.parent,
+                parent=parent,
+                folder=path,
             )
         except (json.JSONDecodeError, KeyError):
             return None
@@ -275,15 +324,14 @@ class Ledger:
             "description": meta.description,
             "type": meta.type,
             "dependencies": meta.dependencies,
+            "parent": meta.parent,
         }
-        (meta.folder / META_FILE).write_text(json.dumps(data, indent=2) + NEWLINE)
+        meta.folder.parent.mkdir(parents=True, exist_ok=True)
+        meta.folder.write_text(json.dumps(data, indent=2) + NEWLINE)
 
     def _children(self, parent_id: str) -> list[TaskMeta]:
         tasks = self.scan()
-        parent = next((x for x in tasks if x.id == parent_id), None)
-        if parent is None:
-            return []
-        return [m for m in tasks if m.folder.parent == parent.folder]
+        return [m for m in tasks if m.parent == parent_id]
 
     def _table(self, tasks: list[TaskMeta]) -> str:
         rows = []
