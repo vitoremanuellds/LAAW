@@ -55,7 +55,7 @@ class CliTests(unittest.TestCase):
             self.assertTrue((dest / "plan-task" / "SKILL.md").is_file())
             self.assertTrue((dest / "gather-context" / "SKILL.md").is_file())
 
-    def test_given_task_add_when_run_then_creates_record_only(self) -> None:
+    def test_given_task_add_when_run_then_creates_record_only_and_prints_row(self) -> None:
         # Arrange
         cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
@@ -66,13 +66,19 @@ class CliTests(unittest.TestCase):
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["task", "add", "Dispatch Task"])
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    cli.run(["task", "add", "Dispatch Task"])
+                captured = out.getvalue()
                 # Assert
                 tasks = target / ".laaw" / "tasks"
                 records = list((tasks / "meta").glob("*.json"))
                 self.assertEqual(len(records), 1)
                 working_dirs = [d for d in tasks.iterdir() if d.is_dir() and d.name != "meta"]
                 self.assertEqual(working_dirs, [])
+                task_id = json.loads(records[0].read_text())["id"]
+                self.assertIn(task_id, captured)  # the printed row contains the ID
+                self.assertTrue((tasks / "_tasks.md").is_file())  # re-rendered
             finally:
                 os.chdir(str(orig_cwd))
 
@@ -145,7 +151,7 @@ class CliTaskStatusTests(unittest.TestCase):
         tasks.mkdir(parents=True)
         return tasks
 
-    def test_given_valid_status_when_task_status_then_meta_updated_and_tables_rendered_and_push_skipped(self) -> None:
+    def test_given_valid_status_when_task_status_then_meta_updated_and_tables_rendered_and_row_printed(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
@@ -167,6 +173,9 @@ class CliTaskStatusTests(unittest.TestCase):
                 self.assertTrue((tasks / "_tasks.md").is_file())
                 self.assertIn(task_id, (tasks / "_tasks.md").read_text())
                 self.assertIn("skipped sync push", captured)
+                # the printed row contains the task ID and the new status
+                self.assertIn(task_id, captured)
+                self.assertIn("planning", captured)
             finally:
                 os.chdir(str(orig_cwd))
 

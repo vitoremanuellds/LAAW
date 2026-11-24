@@ -145,15 +145,17 @@ class Cli:
         ledger = Ledger(Path().resolve() / ".laaw" / "tasks")
         if args.action == "add":
             deps = [d.strip() for d in getattr(args, ARG_DEPS, EMPTY).split(",") if d.strip()] if getattr(args, ARG_DEPS) else []
-            ledger.create(
+            meta = ledger.create(
                 name=getattr(args, ARG_NAME),
                 description=getattr(args, ARG_DESCRIPTION, EMPTY),
                 type=getattr(args, ARG_TYPE, "simple"),
                 deps=deps,
                 parent=getattr(args, ARG_PARENT),
             )
+            ledger.render()
+            print(ledger.row_for(meta.id))
         elif args.action == "edit":
-            ledger.update(
+            meta = ledger.update(
                 task_id=getattr(args, ARG_ID),
                 name=getattr(args, ARG_NAME),
                 description=getattr(args, ARG_DESCRIPTION),
@@ -161,11 +163,14 @@ class Cli:
                 add_dep=getattr(args, ARG_ADD_DEP),
                 remove_dep=getattr(args, ARG_REMOVE_DEP),
             )
+            ledger.render()
+            print(ledger.row_for(meta.id))
         elif args.action == "delete":
             ledger.delete(getattr(args, ARG_ID))
         elif args.action == COMMAND_STATUS:
-            ledger.set_status(getattr(args, ARG_ID), getattr(args, ARG_STATUS))
+            meta = ledger.set_status(getattr(args, ARG_ID), getattr(args, ARG_STATUS))
             ledger.render()
+            print(ledger.row_for(meta.id))
             self._auto_push()
 
     def _dispatch_tasks(self, args: argparse.Namespace) -> None:

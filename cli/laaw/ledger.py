@@ -274,6 +274,12 @@ class Ledger:
         print(STATUS_SET_MSG.format(id=meta.id, status=status))
         return meta
 
+    def row_for(self, task_id: str) -> str:
+        """Return the single-row table string for one task (no header)."""
+        m = self.get(task_id)
+        deps = COMMA_SPACE.join(m.dependencies) if m.dependencies else EMPTY
+        return TABLE_ROW.format(id=m.id, status=m.status, name=m.name, description=m.description, type=m.type, deps=deps)
+
     def render(self) -> None:
         """Regenerate _tasks.md and all _subtasks.md from the records."""
         tasks = self.scan()
