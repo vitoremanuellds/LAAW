@@ -64,7 +64,7 @@ TASK_ADD_HELP = "create a new task"
 TASK_EDIT_HELP = "edit an existing task"
 TASK_DELETE_HELP = "delete a cancelled task"
 COMMAND_TASKS = "tasks"
-TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta.json"
+TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta/ records"
 
 # Task argument names.
 ARG_ID = "id"
@@ -87,21 +87,22 @@ ADD_DEP_HELP = "dependency ID to add"
 REMOVE_DEP_HELP = "dependency ID to remove"
 
 # Task message templates.
-CREATED_TASK_MSG = "created {folder}"
+CREATED_TASK_MSG = "created {record}"
 UPDATED_TASK_MSG = "updated {id}"
-DELETED_TASK_MSG = "deleted {folder}"
+DELETED_TASK_MSG = "deleted {record}"
 RENDERED_MSG = "rendered {path}"
 
 # Ledger error messages and file names.
 NOT_FOUND_MSG = "task not found: {task_id}"
 PARENT_NOT_SUPERTASK_MSG = "parent is not a supertask: {parent}"
+PARENT_NOT_PLANNED_MSG = "parent must be planned before adding subtasks: {parent}"
 CANNOT_DEMOTE_MSG = "cannot demote to simple: has {count} subtask(s)"
 DEP_NOT_PRESENT_MSG = "dependency not present: {dep}"
 NOT_CANCELLED_MSG = "task is not cancelled: {task_id} (status={status})"
 STILL_DEPENDENT_MSG = "still depended on by: {ids}"
 
-# Ledger file names.
-META_FILE = "meta.json"
+# Ledger folder/file names.
+META_FOLDER = "meta"
 NOTES_FILE = "notes.md"
 SUBTASKS_FILE = "_subtasks.md"
 

@@ -55,7 +55,7 @@ class CliTests(unittest.TestCase):
             self.assertTrue((dest / "plan-task" / "SKILL.md").is_file())
             self.assertTrue((dest / "gather-context" / "SKILL.md").is_file())
 
-    def test_given_task_add_when_run_then_creates_folder(self) -> None:
+    def test_given_task_add_when_run_then_creates_record_only(self) -> None:
         # Arrange
         cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
@@ -68,20 +68,63 @@ class CliTests(unittest.TestCase):
                 # Act
                 cli.run(["task", "add", "Dispatch Task"])
                 # Assert
-                folders = list((target / ".laaw" / "tasks").iterdir())
-                task_folders = [f for f in folders if f.is_dir() and f.name != "_tasks.md"]
-                self.assertTrue(task_folders)
-                meta_path = task_folders[0] / "meta.json"
-                self.assertTrue(meta_path.is_file())
+                tasks = target / ".laaw" / "tasks"
+                records = list((tasks / "meta").glob("*.json"))
+                self.assertEqual(len(records), 1)
+                working_dirs = [d for d in tasks.iterdir() if d.is_dir() and d.name != "meta"]
+                self.assertEqual(working_dirs, [])
             finally:
                 os.chdir(str(orig_cwd))
 
-    def test_given_tasks_render_when_run_then_renders_tables(self) -> None:
+    def test_given_task_add_under_unplanned_parent_when_run_then_exits_with_planned_error(self) -> None:
         # Arrange
         cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
+            parent_id = Ledger(target / ".laaw" / "tasks").create("Parent St", type="supertask").id
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act & Assert
+                with self.assertRaises(SystemExit) as ctx:
+                    cli.run(["task", "add", "Sub Task", "--parent", parent_id])
+                self.assertIn(f"parent must be planned before adding subtasks: {parent_id}", str(ctx.exception))
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_task_add_subtask_of_planned_supertask_when_run_then_records_in_parent_meta(self) -> None:
+        # Arrange
+        cli = Cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            tasks = target / ".laaw" / "tasks"
+            ledger = Ledger(tasks)
+            parent_id = ledger.create("Parent St", type="supertask").id
+            ledger.plan(parent_id)
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                cli.run(["task", "add", "Sub Task", "--parent", parent_id])
+                # Assert
+                parent_folder = next(p for p in tasks.iterdir() if p.is_dir() and p.name.startswith(parent_id))
+                records = list((parent_folder / "meta").glob("*.json"))
+                self.assertEqual(len(records), 1)
+                self.assertEqual(json.loads(records[0].read_text())["parent"], parent_id)
+                self.assertFalse((tasks / "meta" / f"{records[0].name}").is_file())
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_tasks_render_when_run_then_renders_tables_from_records(self) -> None:
+        # Arrange
+        cli = Cli()
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            tasks = target / ".laaw" / "tasks"
+            tasks.mkdir(parents=True)
+            task_id = Ledger(tasks).create("Rendered Task").id
             orig_cwd = Path.cwd()
             import os
             os.chdir(str(target))
@@ -89,7 +132,9 @@ class CliTests(unittest.TestCase):
                 # Act
                 cli.run(["tasks", "render"])
                 # Assert
-                self.assertTrue((target / ".laaw" / "tasks" / "_tasks.md").is_file())
+                table = (tasks / "_tasks.md").read_text()
+                self.assertIn(task_id, table)
+                self.assertIn("Rendered Task", table)
             finally:
                 os.chdir(str(orig_cwd))
 
@@ -116,10 +161,11 @@ class CliTaskStatusTests(unittest.TestCase):
                     cli.run(["task", "status", task_id, "planning"])
                 captured = out.getvalue()
                 # Assert
-                task_folder = next(p for p in tasks.iterdir() if p.is_dir())
-                meta_path = task_folder / "meta.json"
-                self.assertEqual(json.loads(meta_path.read_text())["status"], "planning")
+                records = list((tasks / "meta").glob("*.json"))
+                self.assertEqual(len(records), 1)
+                self.assertEqual(json.loads(records[0].read_text())["status"], "planning")
                 self.assertTrue((tasks / "_tasks.md").is_file())
+                self.assertIn(task_id, (tasks / "_tasks.md").read_text())
                 self.assertIn("skipped sync push", captured)
             finally:
                 os.chdir(str(orig_cwd))
