@@ -50,7 +50,7 @@ The ledger is a nested `meta/` folder of one `<id>.json` record per task: `id`, 
 | 3kqA1fX2 | done | Add login | Adds a login endpoint… | simple | — |
 | 4mN8bY7c | in-progress | Add auth | Full authentication module… | supertask | — |
 
-- IDs are creation timestamps: base36 of epoch milliseconds (8 characters until ~2115, lexicographic = chronological). `laaw task add` assigns the ID — no computing or scanning.
+- IDs are creation timestamps in the form `LLLL-NNNNN`: 4 letters (days since 1970-01-01 in base26 over A-Z, valid until ~2153) + 5 digits (seconds of day, zero-padded). Lexicographic = chronological. `laaw task add` assigns the ID — no computing or scanning.
 - **Register vs plan.** Registering a task (`laaw task add`) writes only the `<id>.json` record — no working folder. Planning creates the `{id}_{slug}/` working folder + `notes.md` (and `_subtasks.md` for a supertask). The slug is the task name lowercased with non-alphanumerics as hyphens.
 - Subtasks are registered under their parent (`laaw task add … --parent <id>`) and land in the parent's `meta/` folder; they require the parent to be planned first (its working folder must exist).
 - Description ≤ 180 characters. Type is `simple` or `supertask`.

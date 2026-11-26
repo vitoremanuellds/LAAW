@@ -11,7 +11,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .constants import (
-    BASE36_DIGITS,
     CANCELLED_STATUS,
     CANNOT_DEMOTE_MSG,
     COMMA_SPACE,
@@ -47,27 +46,39 @@ from .constants import (
 
 
 def make_id(existing: set[str] | None = None) -> str:
-    """Generate a unique base36 ID from the current epoch milliseconds.
+    """Generate a unique ID from the current local time: LLLL-NNNNN.
 
-    If the ID already exists in `existing`, advances by 1ms until unique.
+    LLLL is the days since 1970-01-01 in base26 over A-Z (zero-padded to 4
+    letters); NNNNN is the seconds of day (0-86399) zero-padded to 5 digits.
+    If the ID already exists in `existing`, advances the seconds value by 1
+    (wrapping past 86399 into the next day) until unique.
     """
-    ms = int(time.time() * 1000)
-    candidate = _to_base36(ms)
+    now = time.localtime()
+    days_since_epoch = int(time.time() // 86400)
+    seconds_of_day = int(time.time()) % 86400
+    candidate = _encode(days_since_epoch, seconds_of_day)
     while existing and candidate in existing:
-        ms += 1
-        candidate = _to_base36(ms)
+        days_since_epoch, seconds_of_day = _advance(days_since_epoch, seconds_of_day)
+        candidate = _encode(days_since_epoch, seconds_of_day)
     return candidate
 
 
-def _to_base36(n: int) -> str:
-    """Encode a non-negative integer as uppercase base36 (0-9A-Z)."""
-    if n == 0:
-        return BASE36_DIGITS[0]
-    result = []
-    while n:
-        n, rem = divmod(n, 36)
-        result.append(BASE36_DIGITS[rem])
-    return EMPTY.join(reversed(result))
+def _encode(days: int, seconds: int) -> str:
+    """Encode a (days since epoch, seconds of day) pair as LLLL-NNNNN."""
+    letters = []
+    for i in range(4):
+        days, rem = divmod(days, 26)
+        letters.append(chr(ord("A") + rem))
+    return EMPTY.join(reversed(letters)) + HYPHEN + f"{seconds:05d}"
+
+
+def _advance(days: int, seconds: int) -> tuple[int, int]:
+    """Advance one second, wrapping past 86399 into the next day."""
+    seconds += 1
+    if seconds > 86399:
+        days += 1
+        seconds = 0
+    return days, seconds
 
 
 def slugify(name: str) -> str:

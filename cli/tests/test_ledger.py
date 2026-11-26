@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -39,21 +40,37 @@ class SlugifyTests(unittest.TestCase):
 
 
 class MakeIdTests(unittest.TestCase):
-    def test_given_no_existing_when_making_id_then_returns_8_chars(self) -> None:
-        # Arrange
-        # Act
+    def test_given_no_existing_when_making_id_then_returns_llll_nnnnn(self) -> None:
+        # Arrange / Act
         result = make_id()
         # Assert
-        self.assertEqual(len(result), 8)
-        self.assertTrue(set(result) <= set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        self.assertRegex(result, r"^[A-Z]{4}-[0-9]{5}$")
 
-    def test_given_existing_collision_when_making_id_then_advances(self) -> None:
-        # Arrange
-        existing = {make_id()}
-        # Act
-        result = make_id(existing)
+    def test_given_no_existing_when_making_id_then_parts_match_time(self) -> None:
+        # Arrange / Act
+        result = make_id()
+        days_part, seconds_part = result.split("-")
+        now = int(time.time())
+        expected_days = self._encode_days(now // 86400)
+        # Assert (allow a 1s boundary crossing between the two reads)
+        self.assertEqual(days_part, expected_days)
+        self.assertLessEqual(abs(int(seconds_part) - (now % 86400)), 1)
+
+    def test_given_existing_collision_when_making_id_then_advances_seconds(self) -> None:
+        # Arrange / Act
+        first = make_id()
+        result = make_id({first})
         # Assert
-        self.assertNotIn(result, existing)
+        self.assertNotIn(result, {first})
+        self.assertRegex(result, r"^[A-Z]{4}-[0-9]{5}$")
+
+    @staticmethod
+    def _encode_days(days: int) -> str:
+        letters = []
+        for _ in range(4):
+            days, rem = divmod(days, 26)
+            letters.append(chr(ord("A") + rem))
+        return "".join(reversed(letters))
 
 
 class LedgerCreateTests(unittest.TestCase):

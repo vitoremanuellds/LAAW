@@ -17,7 +17,7 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 
 ## Task structure
 
-- The ledger is a nested `meta/` folder of one `<id>.json` record per task: ID (a base36 epoch-ms timestamp assigned by `laaw task add` — never computed by hand), status, name, description (≤180 chars), type (`simple` or `supertask`), dependencies, parent (subtask's supertask ID; `null` for top-level). Top-level records: `.laaw/tasks/meta/<id>.json`; subtask records: `<parent_folder>/meta/<id>.json`.
+- The ledger is a nested `meta/` folder of one `<id>.json` record per task: ID (a `LLLL-NNNNN` creation timestamp assigned by `laaw task add` — 4 letters = days since epoch in base26 A–Z, 5 digits = seconds of day; never computed by hand), status, name, description (≤180 chars), type (`simple` or `supertask`), dependencies, parent (subtask's supertask ID; `null` for top-level). Top-level records: `.laaw/tasks/meta/<id>.json`; subtask records: `<parent_folder>/meta/<id>.json`.
 - **Register vs plan.** Register (`laaw task add`) writes only the `<id>.json` record — no working folder. Plan creates the `{id}_{slug}/` working folder + `notes.md` (+ `_subtasks.md` for a supertask). Subtask registration requires the parent to be planned first.
 - `_tasks.md` and each supertask's `_subtasks.md` are generated views of the ledger — never hand-edited. Edits go through `laaw task add|edit|delete|status`; `laaw tasks render` regenerates the tables from `**/meta/*.json` records.
 - Every working folder has `notes.md` (created at planning, initially empty), plus `task.md` once planned and overflow files (`task_{name}.md`, `notes_{N}.md`) when a file outgrows 1000 words.

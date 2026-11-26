@@ -18,7 +18,7 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 3. Decide what kind of planning this is:
    - **Subtask** — the user asks to plan a subtask of an existing supertask. Work inside the supertask's folder; do not create a new top-level task.
    - **New simple task / new supertask** — classify using the Simple vs supertask criteria below.
-4. Register the task with the CLI — no ID computation: `laaw task add` assigns the ID (a base36 epoch-millisecond timestamp):
+4. Register the task with the CLI — no ID computation: `laaw task add` assigns the ID (a creation timestamp in the form `LLLL-NNNNN`: 4 letters = days since epoch in base26 over A-Z, 5 digits = seconds of day):
    - New task: `laaw task add <name> [--description <text>] [--type supertask] [--deps <comma-separated IDs>]`. Creates the folder `{id}_{slug}/` with `meta.json` (status `not-planned`), an empty `notes.md`, and — for a supertask — a stub `_subtasks.md`.
    - Subtask: `laaw task add <name> --parent <supertask-id>` — the folder nests inside the parent's, and the parent's generated `_subtasks.md` lists it.
    - Description ≤ 180 chars; the CLI rejects unknown dependency IDs.

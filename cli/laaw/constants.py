@@ -125,9 +125,6 @@ TABLE_HEADER = (
 )
 NOTES_TEMPLATE = "# Notes\n"
 
-# Base36 alphabet for ID generation.
-BASE36_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
 # Message templates printed by the sync commands.
 COPIED_MSG = "copied  {name} -> {dest}"
 KEPT_MSG = "kept    {path}"
