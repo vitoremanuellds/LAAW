@@ -77,7 +77,12 @@ class LedgerCreateTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_name_and_desc_when_create_then_record_only_no_folder(self) -> None:
         # Arrange
@@ -85,6 +90,7 @@ class LedgerCreateTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act
             meta = led.create("My Task", description="test")
+            self.flush()
             # Assert
             self.assertTrue(meta.folder.is_file())
             self.assertEqual(meta.folder.name, f"{meta.id}.json")
@@ -103,6 +109,7 @@ class LedgerCreateTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act
             meta = led.create("Super", type="supertask")
+            self.flush()
             # Assert
             self.assertEqual(json.loads(meta.folder.read_text())["type"], "supertask")
             self.assertFalse(led.is_planned(meta.id))
@@ -113,13 +120,15 @@ class LedgerCreateTests(unittest.TestCase):
             led = self._ledger(tmp)
             parent = led.create("Super", type="supertask")
             led.plan(parent.id)
+            self.flush()
             # Act
             child = led.create("Sub", parent=parent.id)
+            self.flush()
             # Assert
             self.assertEqual(child.parent, parent.id)
             self.assertTrue(child.folder.is_file())
             self.assertEqual(child.folder.parent.name, "meta")
-            self.assertEqual(child.folder.parent, led._planned_folder(parent) / "meta")
+            self.assertEqual(child.folder.parent, led.store.planned_folder(parent) / "meta")
 
     def test_given_unplanned_parent_when_create_subtask_then_fails(self) -> None:
         # Arrange
@@ -171,7 +180,12 @@ class LedgerPlanTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_registered_task_when_plan_then_folder_with_notes(self) -> None:
         # Arrange
@@ -180,9 +194,10 @@ class LedgerPlanTests(unittest.TestCase):
             meta = led.create("My Task")
             # Act
             led.plan(meta.id)
+            self.flush()
             # Assert
             self.assertTrue(led.is_planned(meta.id))
-            folder = led._planned_folder(led.get(meta.id))
+            folder = led.store.planned_folder(led.get(meta.id))
             self.assertTrue(folder.is_dir())
             self.assertTrue((folder / "notes.md").is_file())
 
@@ -193,8 +208,9 @@ class LedgerPlanTests(unittest.TestCase):
             meta = led.create("Super", type="supertask")
             # Act
             led.plan(meta.id)
+            self.flush()
             # Assert
-            folder = led._planned_folder(led.get(meta.id))
+            folder = led.store.planned_folder(led.get(meta.id))
             self.assertTrue((folder / "_subtasks.md").is_file())
 
     def test_given_planned_task_when_plan_again_then_fails(self) -> None:
@@ -203,6 +219,7 @@ class LedgerPlanTests(unittest.TestCase):
             led = self._ledger(tmp)
             meta = led.create("T")
             led.plan(meta.id)
+            self.flush()
             # Act & Assert
             with self.assertRaises(SystemExit):
                 led.plan(meta.id)
@@ -212,7 +229,12 @@ class LedgerUpdateTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_rename_unplanned_when_update_then_record_slug_changes_id_unchanged(self) -> None:
         # Arrange
@@ -233,11 +255,13 @@ class LedgerUpdateTests(unittest.TestCase):
             led = self._ledger(tmp)
             meta = led.create("Original")
             led.plan(meta.id)
-            old_folder = led._planned_folder(led.get(meta.id))
+            self.flush()
+            old_folder = led.store.planned_folder(led.get(meta.id))
             # Act
             led.update(meta.id, name="Renamed")
+            self.flush()
             fresh = led.get(meta.id)
-            new_folder = led._planned_folder(fresh)
+            new_folder = led.store.planned_folder(fresh)
             # Assert
             self.assertTrue(new_folder.is_dir())
             self.assertFalse(old_folder.exists())
@@ -259,6 +283,7 @@ class LedgerUpdateTests(unittest.TestCase):
             led = self._ledger(tmp)
             parent = led.create("P", type="supertask")
             led.plan(parent.id)
+            self.flush()
             led.create("C", parent=parent.id)
             # Act & Assert
             with self.assertRaises(SystemExit):
@@ -311,7 +336,12 @@ class LedgerDeleteTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_non_cancelled_when_delete_then_fails(self) -> None:
         # Arrange
@@ -327,11 +357,14 @@ class LedgerDeleteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
             meta = led.create("T")
+            self.flush()
             meta.status = "cancelled"
-            led._write_meta(meta)
+            led.store.write_meta(meta)
+            self.flush()
             record_path = meta.folder
             # Act
             led.delete(meta.id)
+            self.flush()
             # Assert
             self.assertFalse(record_path.exists())
 
@@ -341,12 +374,15 @@ class LedgerDeleteTests(unittest.TestCase):
             led = self._ledger(tmp)
             meta = led.create("T")
             led.plan(meta.id)
-            folder = led._planned_folder(led.get(meta.id))
+            self.flush()
+            folder = led.store.planned_folder(led.get(meta.id))
             m = led.get(meta.id)
             m.status = "cancelled"
-            led._write_meta(m)
+            led.store.write_meta(m)
+            self.flush()
             # Act
             led.delete(meta.id)
+            self.flush()
             # Assert
             self.assertFalse(folder.exists())
             self.assertEqual(led.scan(), [])
@@ -357,9 +393,11 @@ class LedgerDeleteTests(unittest.TestCase):
             led = self._ledger(tmp)
             a = led.create("A")
             b = led.create("B", deps=[a.id])
+            self.flush()
             meta_a = led.get(a.id)
             meta_a.status = "cancelled"
-            led._write_meta(meta_a)
+            led.store.write_meta(meta_a)
+            self.flush()
             # Act & Assert
             with self.assertRaises(SystemExit):
                 led.delete(a.id)
@@ -369,7 +407,12 @@ class LedgerRenderTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_empty_tasks_when_render_then_header_only(self) -> None:
         # Arrange
@@ -377,6 +420,7 @@ class LedgerRenderTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act
             led.render()
+            self.flush()
             # Assert
             content = (Path(tmp) / ".laaw" / "tasks" / "_tasks.md").read_text()
             self.assertIn("| ID | Status | Name |", content)
@@ -389,6 +433,7 @@ class LedgerRenderTests(unittest.TestCase):
             b = led.create("Beta")
             # Act
             led.render()
+            self.flush()
             # Assert
             content = (Path(tmp) / ".laaw" / "tasks" / "_tasks.md").read_text()
             self.assertIn(a.id, content)
@@ -401,11 +446,13 @@ class LedgerRenderTests(unittest.TestCase):
             led = self._ledger(tmp)
             parent = led.create("P", type="supertask")
             led.plan(parent.id)
+            self.flush()
             child = led.create("C", parent=parent.id)
             # Act
             led.render()
+            self.flush()
             # Assert
-            folder = led._planned_folder(led.get(parent.id))
+            folder = led.store.planned_folder(led.get(parent.id))
             sub_content = (folder / "_subtasks.md").read_text()
             self.assertIn(child.id, sub_content)
 
@@ -414,7 +461,12 @@ class LedgerStatusTests(unittest.TestCase):
     def _ledger(self, tmp: str) -> Ledger:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        return Ledger(tasks)
+        led = Ledger(tasks)
+        self._led = led
+        return led
+
+    def flush(self) -> None:
+        self._led.store.flush()
 
     def test_given_task_when_set_status_to_valid_then_record_updated_others_untouched(self) -> None:
         # Arrange
@@ -423,6 +475,7 @@ class LedgerStatusTests(unittest.TestCase):
             meta = led.create("My Task", description="desc")
             # Act
             result = led.set_status(meta.id, "planning")
+            self.flush()
             # Assert
             self.assertEqual(result.status, "planning")
             data = json.loads(led.get(meta.id).folder.read_text())

@@ -88,7 +88,9 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
-            parent_id = Ledger(target / ".laaw" / "tasks").create("Parent St", type="supertask").id
+            _seed_ledger = Ledger(target / ".laaw" / "tasks")
+            parent_id = _seed_ledger.create("Parent St", type="supertask").id
+            _seed_ledger.store.flush()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
@@ -109,6 +111,7 @@ class CliTests(unittest.TestCase):
             ledger = Ledger(tasks)
             parent_id = ledger.create("Parent St", type="supertask").id
             ledger.plan(parent_id)
+            ledger.store.flush()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
@@ -130,7 +133,9 @@ class CliTests(unittest.TestCase):
             target = Path(tmp)
             tasks = target / ".laaw" / "tasks"
             tasks.mkdir(parents=True)
-            task_id = Ledger(tasks).create("Rendered Task").id
+            _seed_ledger = Ledger(tasks)
+            task_id = _seed_ledger.create("Rendered Task").id
+            _seed_ledger.store.flush()
             orig_cwd = Path.cwd()
             import os
             os.chdir(str(target))
@@ -156,7 +161,9 @@ class CliTaskStatusTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             tasks = self._setup(str(target))
-            task_id = Ledger(tasks).create("Demo").id
+            _seed_ledger = Ledger(tasks)
+            task_id = _seed_ledger.create("Demo").id
+            _seed_ledger.store.flush()
             cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
@@ -187,7 +194,9 @@ class CliTaskStatusTests(unittest.TestCase):
             central = Path(tmp) / "central"
             central.mkdir()
             (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
-            task_id = Ledger(tasks).create("Demo").id
+            _seed_ledger = Ledger(tasks)
+            task_id = _seed_ledger.create("Demo").id
+            _seed_ledger.store.flush()
             cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
@@ -215,6 +224,35 @@ class CliTaskStatusTests(unittest.TestCase):
                     cli.run(["task", "status", task_id, "bogus"])
             finally:
                 os.chdir(str(orig_cwd))
+
+
+class CliFailureIsolationTests(unittest.TestCase):
+    def test_given_failed_command_when_run_then_tasks_tree_untouched(self) -> None:
+        # Arrange: a valid task on disk; the command will fail (unknown status)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            tasks = self._setup(str(target))
+            seed = Ledger(tasks)
+            task_id = seed.create("Demo").id
+            seed.store.flush()
+            before = sorted(p.read_text() for p in tasks.rglob("*") if p.is_file())
+            cli = Cli()
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act & Assert: the command exits with an error
+                with self.assertRaises(SystemExit):
+                    cli.run(["task", "status", task_id, "bogus"])
+                # Assert: nothing on disk changed (no flush after a failed command)
+                after = sorted(p.read_text() for p in tasks.rglob("*") if p.is_file())
+                self.assertEqual(before, after)
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def _setup(self, tmp: str) -> Path:
+        tasks = Path(tmp) / ".laaw" / "tasks"
+        tasks.mkdir(parents=True)
+        return tasks
 
 
 class CliSyncTasksTests(unittest.TestCase):

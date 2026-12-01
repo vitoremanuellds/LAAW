@@ -99,7 +99,7 @@ from .constants import (
     WORKFLOW_HELP,
 )
 from .config import Config, ConfigError
-from .ledger import Ledger
+from .ledger import Ledger, TaskStore
 from .paths import Paths
 from .sync.tasks import TasksSync
 from .setup.setup import Setup
@@ -125,24 +125,36 @@ class Cli:
 
     def run(self, argv: list[str] | None = None) -> None:
         args = self._build_parser().parse_args(argv)
-        if args.command == COMMAND_SYNC:
-            if args.action == COMMAND_WORKFLOW:
-                target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
-                WorkflowSync(self._paths).sync(target)
-            elif args.action == COMMAND_SKILLS:
-                target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
-                SkillsSync(self._paths).sync(target)
-            elif args.action == COMMAND_SYNC_TASKS:
+        if args.command == COMMAND_SYNC and args.action == COMMAND_WORKFLOW:
+            target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
+            WorkflowSync(self._paths).sync(target)
+            return
+        if args.command == COMMAND_SYNC and args.action == COMMAND_SKILLS:
+            target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
+            SkillsSync(self._paths).sync(target)
+            return
+        # Load the config once after command identification, for the commands that need it.
+        try:
+            if args.command == COMMAND_SYNC and args.action == COMMAND_SYNC_TASKS:
                 self._dispatch_sync_tasks(args)
-        elif args.command == COMMAND_TASK:
-            self._dispatch_task(args)
-        elif args.command == COMMAND_TASKS:
-            self._dispatch_tasks(args)
-        elif args.command == COMMAND_SETUP:
-            self._dispatch_setup(args)
+            elif args.command == COMMAND_TASK:
+                store = TaskStore(Path().resolve() / ".laaw" / "tasks")
+                ledger = Ledger(store)
+                try:
+                    self._dispatch_task(args, ledger)
+                    store.flush()
+                except SystemExit:
+                    raise
+                if getattr(args, "action", None) == COMMAND_STATUS:
+                    self._auto_push()
+            elif args.command == COMMAND_TASKS:
+                self._dispatch_tasks(args)
+            elif args.command == COMMAND_SETUP:
+                self._dispatch_setup(args)
+        except SystemExit:
+            raise
 
-    def _dispatch_task(self, args: argparse.Namespace) -> None:
-        ledger = Ledger(Path().resolve() / ".laaw" / "tasks")
+    def _dispatch_task(self, args: argparse.Namespace, ledger: Ledger) -> None:
         if args.action == "add":
             deps = [d.strip() for d in getattr(args, ARG_DEPS, EMPTY).split(",") if d.strip()] if getattr(args, ARG_DEPS) else []
             meta = ledger.create(
@@ -171,11 +183,13 @@ class Cli:
             meta = ledger.set_status(getattr(args, ARG_ID), getattr(args, ARG_STATUS))
             ledger.render()
             print(ledger.row_for(meta.id))
-            self._auto_push()
 
     def _dispatch_tasks(self, args: argparse.Namespace) -> None:
         if args.action == "render":
-            Ledger(Path().resolve() / ".laaw" / "tasks").render()
+            store = TaskStore(Path().resolve() / ".laaw" / "tasks")
+            ledger = Ledger(store)
+            ledger.render()
+            store.flush()
 
     def _dispatch_setup(self, args: argparse.Namespace) -> None:
         Setup(self._paths).run(
