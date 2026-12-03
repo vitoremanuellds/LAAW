@@ -72,9 +72,9 @@ class CliTests(unittest.TestCase):
                 captured = out.getvalue()
                 # Assert
                 tasks = target / ".laaw" / "tasks"
-                records = list((tasks / "meta").glob("*.json"))
+                records = list((tasks / "records").glob("*.json"))
                 self.assertEqual(len(records), 1)
-                working_dirs = [d for d in tasks.iterdir() if d.is_dir() and d.name != "meta"]
+                working_dirs = [d for d in tasks.iterdir() if d.is_dir() and d.name != "records"]
                 self.assertEqual(working_dirs, [])
                 task_id = json.loads(records[0].read_text())["id"]
                 self.assertIn(task_id, captured)  # the printed row contains the ID
@@ -101,7 +101,7 @@ class CliTests(unittest.TestCase):
             finally:
                 os.chdir(str(orig_cwd))
 
-    def test_given_task_add_subtask_of_planned_supertask_when_run_then_records_in_parent_meta(self) -> None:
+    def test_given_task_add_subtask_of_planned_supertask_when_run_then_record_in_flat_records(self) -> None:
         # Arrange
         cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
@@ -118,11 +118,10 @@ class CliTests(unittest.TestCase):
                 # Act
                 cli.run(["task", "add", "Sub Task", "--parent", parent_id])
                 # Assert
-                parent_folder = next(p for p in tasks.iterdir() if p.is_dir() and p.name.startswith(parent_id))
-                records = list((parent_folder / "meta").glob("*.json"))
-                self.assertEqual(len(records), 1)
-                self.assertEqual(json.loads(records[0].read_text())["parent"], parent_id)
-                self.assertFalse((tasks / "meta" / f"{records[0].name}").is_file())
+                records = list((tasks / "records").glob("*.json"))
+                sub_records = [r for r in records if json.loads(r.read_text())["parent"] == parent_id]
+                self.assertEqual(len(sub_records), 1)
+                self.assertTrue(records[0].parent.name == "records")
             finally:
                 os.chdir(str(orig_cwd))
 
@@ -174,7 +173,7 @@ class CliTaskStatusTests(unittest.TestCase):
                     cli.run(["task", "status", task_id, "planning"])
                 captured = out.getvalue()
                 # Assert
-                records = list((tasks / "meta").glob("*.json"))
+                records = list((tasks / "records").glob("*.json"))
                 self.assertEqual(len(records), 1)
                 self.assertEqual(json.loads(records[0].read_text())["status"], "planning")
                 self.assertTrue((tasks / "_tasks.md").is_file())

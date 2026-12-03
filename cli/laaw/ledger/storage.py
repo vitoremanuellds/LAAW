@@ -15,9 +15,9 @@ from typing import cast
 from ..constants import (
     DEFAULT_TYPE,
     EMPTY,
-    HYPHEN,
-    META_FOLDER,
+    FOLDER_SEP,
     NEWLINE,
+    RECORDS_FOLDER,
 )
 from .records import TaskMeta, slugify
 
@@ -37,26 +37,14 @@ class TaskStore:
 
     # --- path helpers ---
 
-    def meta_dir_for(self, parent_id: str | None) -> Path:
-        """The meta/ folder that holds records for tasks with the given parent.
-
-        Top-level tasks live in <root>/meta/; a subtask's record lives in its
-        parent's working folder under meta/ (the parent must be planned).
-        """
-        if parent_id is None:
-            return self.root / META_FOLDER
-        parent = self._find(parent_id)
-        base = self._base_for(parent.parent)  # top-level -> root, else parent's folder
-        return base / f"{parent.id}_{slugify(parent.name)}" / META_FOLDER
-
-    def record_path(self, task_id: str, parent_id: str | None) -> Path:
-        """The <id>.json path for a task with the given parent."""
-        return self.meta_dir_for(parent_id) / f"{task_id}.json"
+    def record_path(self, task_id: str) -> Path:
+        """The records/<id>.json path — one flat folder for every task."""
+        return self.root / RECORDS_FOLDER / f"{task_id}.json"
 
     def planned_folder(self, meta: TaskMeta) -> Path:
         """The working folder path for a task (may not exist yet)."""
         base = self._base_for(meta.parent)
-        return base / f"{meta.id}_{slugify(meta.name)}"
+        return base / f"{meta.id}{FOLDER_SEP}{slugify(meta.name)}"
 
     # --- core API ---
 
@@ -65,7 +53,10 @@ class TaskStore:
         self._metas = {}
         if not self.root.is_dir():
             return []
-        for path in sorted(self.root.rglob(f"**/{META_FOLDER}/*.json")):
+        records_dir = self.root / RECORDS_FOLDER
+        if not records_dir.is_dir():
+            return []
+        for path in sorted(records_dir.glob("*.json")):
             meta = self._load_meta(path)
             if meta is not None:
                 self._metas[meta.id] = meta
@@ -145,7 +136,7 @@ class TaskStore:
             shutil.rmtree(cast(Path, payload))
         elif kind == "write_record":
             meta = cast(TaskMeta, payload)
-            path = self.record_path(meta.id, meta.parent)
+            path = self.record_path(meta.id)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(self._record_json(meta))
         elif kind == "write_file":
@@ -166,15 +157,11 @@ class TaskStore:
         if parent_id is None:
             return self.root
         parent = self._find(parent_id)
-        return self._base_for(parent.parent) / f"{parent.id}_{slugify(parent.name)}"
+        return self._base_for(parent.parent) / f"{parent.id}{FOLDER_SEP}{slugify(parent.name)}"
 
     def _load_meta(self, path: Path) -> TaskMeta | None:
         try:
             data = json.loads(path.read_text())
-            parent = data.get("parent")
-            if parent is None and path.parent != self.root / META_FOLDER:
-                # infer parent from the enclosing working folder's ID prefix
-                parent = path.parent.parent.name.split(HYPHEN, 1)[0]
             return TaskMeta(
                 id=data["id"],
                 status=data["status"],
@@ -182,7 +169,7 @@ class TaskStore:
                 description=data.get("description", EMPTY),
                 type=data.get("type", DEFAULT_TYPE),
                 dependencies=data.get("dependencies", []),
-                parent=parent,
+                parent=data.get("parent"),
                 folder=path,
             )
         except (json.JSONDecodeError, KeyError):

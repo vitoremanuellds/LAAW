@@ -5,37 +5,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.ledger.records import TaskMeta, slugify
+from laaw.ledger.records import TaskMeta
 from laaw.ledger.storage import TaskStore
 
 
-class MetaDirForTests(unittest.TestCase):
-    def test_given_no_parent_when_meta_dir_for_then_returns_root_meta(self) -> None:
+class RecordPathTests(unittest.TestCase):
+    def test_given_any_parent_when_record_path_then_flat_records_folder(self) -> None:
         # Arrange
         root = Path(tempfile.mkdtemp())
         store = TaskStore(root)
-        # Act
-        result = store.meta_dir_for(None)
-        # Assert
-        self.assertEqual(result, root / "meta")
-
-    def test_given_parent_when_meta_dir_for_then_returns_nested_meta(self) -> None:
-        # Arrange
-        root = Path(tempfile.mkdtemp())
-        (root / "meta").mkdir(parents=True)
-        parent_id = "P1-00001"
-        (root / f"{parent_id}_{slugify('Parent Task')}").mkdir(parents=True)
-        (root / f"{parent_id}_{slugify('Parent Task')}" / "meta").mkdir()
-        record = {
-            "id": parent_id, "status": "planning", "name": "Parent Task",
-            "description": "", "type": "supertask", "dependencies": [], "parent": None,
-        }
-        (root / "meta" / f"{parent_id}.json").write_text(json.dumps(record))
-        store = TaskStore(root)
-        # Act
-        result = store.meta_dir_for(parent_id)
-        # Assert
-        self.assertEqual(result, root / f"{parent_id}_{slugify('Parent Task')}" / "meta")
+        # Act / Assert: top-level and subtask records share one flat folder
+        self.assertEqual(store.record_path("T1-00001"), root / "records" / "T1-00001.json")
+        self.assertEqual(store.record_path("T2-00002"), root / "records" / "T2-00002.json")
 
 
 class LoadTests(unittest.TestCase):
@@ -51,12 +32,12 @@ class LoadTests(unittest.TestCase):
     def test_given_record_when_load_then_returns_task_meta(self) -> None:
         # Arrange
         root = Path(tempfile.mkdtemp())
-        (root / "meta").mkdir(parents=True)
+        (root / "records").mkdir(parents=True)
         record = {
             "id": "T1-00001", "status": "not-planned", "name": "Test task",
             "description": "desc", "type": "simple", "dependencies": [], "parent": None,
         }
-        (root / "meta" / "T1-00001.json").write_text(json.dumps(record))
+        (root / "records" / "T1-00001.json").write_text(json.dumps(record))
         store = TaskStore(root)
         # Act
         result = store.load()
@@ -81,7 +62,7 @@ class FlushTests(unittest.TestCase):
         meta = make_meta("T1-00001", name="Test task")
         store.write_meta(meta)
         # Act / Assert
-        self.assertFalse((root / "meta" / "T1-00001.json").exists())
+        self.assertFalse((root / "records" / "T1-00001.json").exists())
 
     def test_given_buffered_record_when_flushed_then_record_written(self) -> None:
         # Arrange
@@ -92,7 +73,7 @@ class FlushTests(unittest.TestCase):
         # Act
         store.flush()
         # Assert
-        path = root / "meta" / "T1-00001.json"
+        path = root / "records" / "T1-00001.json"
         self.assertTrue(path.is_file())
         data = json.loads(path.read_text())
         self.assertEqual(data["id"], "T1-00001")
@@ -102,8 +83,8 @@ class FlushTests(unittest.TestCase):
         # Arrange: create a folder with files, then move it — flush applies both
         root = Path(tempfile.mkdtemp())
         store = TaskStore(root)
-        folder = root / "T1-00001_task"
-        moved = root / "T1-00001_renamed"
+        folder = root / "T1-00001__task"
+        moved = root / "T1-00001__renamed"
         store.create_folder(folder, {"notes.md": "n"})
         store.move_folder(folder, moved)
         # Act
@@ -115,8 +96,8 @@ class FlushTests(unittest.TestCase):
     def test_given_buffered_delete_when_flushed_then_record_removed(self) -> None:
         # Arrange: a record on disk, buffered deletion of it
         root = Path(tempfile.mkdtemp())
-        (root / "meta").mkdir(parents=True)
-        path = root / "meta" / "T1-00001.json"
+        (root / "records").mkdir(parents=True)
+        path = root / "records" / "T1-00001.json"
         path.write_text(json.dumps({"id": "T1-00001", "status": "cancelled", "name": "X", "description": "", "type": "simple", "dependencies": [], "parent": None}))
         store = TaskStore(root)
         store.delete_file(path)
@@ -131,8 +112,8 @@ class FlushTests(unittest.TestCase):
         store = TaskStore(root)
         store.write_meta(make_meta("T1-00001", name="X"))
         # Act / Assert: disk stays empty
-        meta_dir = root / "meta"
-        self.assertTrue(not meta_dir.is_dir() or not list(meta_dir.iterdir()))
+        records_dir = root / "records"
+        self.assertTrue(not records_dir.is_dir() or not list(records_dir.iterdir()))
 
 
 def make_meta(task_id: str, name: str) -> TaskMeta:

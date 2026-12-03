@@ -102,7 +102,8 @@ NOT_CANCELLED_MSG = "task is not cancelled: {task_id} (status={status})"
 STILL_DEPENDENT_MSG = "still depended on by: {ids}"
 
 # Ledger folder/file names.
-META_FOLDER = "meta"
+RECORDS_FOLDER = "records"
+FOLDER_SEP = "__"
 NOTES_FILE = "notes.md"
 SUBTASKS_FILE = "_subtasks.md"
 

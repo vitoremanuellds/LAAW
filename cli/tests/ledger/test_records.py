@@ -1,16 +1,12 @@
-"""Tests for the Ledger class (meta/ record model)."""
+"""Tests for the Ledger class (flat records/ model)."""
 
 import json
 import tempfile
-import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from laaw.ledger import Ledger, make_id, slugify
-
-
-def _read_record(led: Ledger, task_id: str) -> dict:
-    return json.loads(led.get(task_id).folder.read_text())
 
 
 class SlugifyTests(unittest.TestCase):
@@ -40,37 +36,55 @@ class SlugifyTests(unittest.TestCase):
 
 
 class MakeIdTests(unittest.TestCase):
-    def test_given_no_existing_when_making_id_then_returns_llll_nnnnn(self) -> None:
+    def test_given_no_existing_when_making_id_then_returns_yy_mm_dd_hhmm(self) -> None:
         # Arrange / Act
         result = make_id()
         # Assert
-        self.assertRegex(result, r"^[A-Z]{4}-[0-9]{5}$")
+        self.assertRegex(result, r"^[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{4}$")
 
-    def test_given_no_existing_when_making_id_then_parts_match_time(self) -> None:
-        # Arrange / Act
-        result = make_id()
-        days_part, seconds_part = result.split("-")
-        now = int(time.time())
-        expected_days = self._encode_days(now // 86400)
-        # Assert (allow a 1s boundary crossing between the two reads)
-        self.assertEqual(days_part, expected_days)
-        self.assertLessEqual(abs(int(seconds_part) - (now % 86400)), 1)
+    def test_given_fixed_now_when_making_id_then_parts_match_time(self) -> None:
+        # Arrange
+        now = datetime(2026, 12, 3, 14, 56, 42)
+        # Act
+        result = make_id(now=now)
+        # Assert (seconds are truncated to the minute)
+        self.assertEqual(result, "26-12-03-1456")
 
-    def test_given_existing_collision_when_making_id_then_advances_seconds(self) -> None:
-        # Arrange / Act
-        first = make_id()
-        result = make_id({first})
+    def test_given_collision_when_making_id_then_advances_one_minute(self) -> None:
+        # Arrange
+        now = datetime(2026, 12, 3, 14, 56)
+        first = make_id(now=now)
+        # Act
+        result = make_id({first}, now=now)
         # Assert
-        self.assertNotIn(result, {first})
-        self.assertRegex(result, r"^[A-Z]{4}-[0-9]{5}$")
+        self.assertEqual(result, "26-12-03-1457")
 
-    @staticmethod
-    def _encode_days(days: int) -> str:
-        letters = []
-        for _ in range(4):
-            days, rem = divmod(days, 26)
-            letters.append(chr(ord("A") + rem))
-        return "".join(reversed(letters))
+    def test_given_collision_at_midnight_when_making_id_then_carries_into_next_day(self) -> None:
+        # Arrange
+        now = datetime(2026, 12, 3, 23, 59)
+        existing = {"26-12-03-2359"}
+        # Act
+        result = make_id(existing, now=now)
+        # Assert
+        self.assertEqual(result, "26-12-04-0000")
+
+    def test_given_collision_at_year_end_when_making_id_then_carries_into_next_year(self) -> None:
+        # Arrange
+        now = datetime(2026, 12, 31, 23, 59)
+        existing = {"26-12-31-2359", "27-01-01-0000"}
+        # Act
+        result = make_id(existing, now=now)
+        # Assert
+        self.assertEqual(result, "27-01-01-0001")
+
+    def test_given_collision_at_feb_end_leap_year_when_making_id_then_carries_into_march(self) -> None:
+        # Arrange (2028 is a leap year: Feb has 29 days)
+        now = datetime(2028, 2, 29, 23, 59)
+        existing = {"28-02-29-2359"}
+        # Act
+        result = make_id(existing, now=now)
+        # Assert
+        self.assertEqual(result, "28-03-01-0000")
 
 
 class LedgerCreateTests(unittest.TestCase):
@@ -114,7 +128,7 @@ class LedgerCreateTests(unittest.TestCase):
             self.assertEqual(json.loads(meta.folder.read_text())["type"], "supertask")
             self.assertFalse(led.is_planned(meta.id))
 
-    def test_given_planned_parent_when_create_subtask_then_record_in_parent_meta(self) -> None:
+    def test_given_planned_parent_when_create_subtask_then_record_in_flat_records(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
@@ -127,8 +141,8 @@ class LedgerCreateTests(unittest.TestCase):
             # Assert
             self.assertEqual(child.parent, parent.id)
             self.assertTrue(child.folder.is_file())
-            self.assertEqual(child.folder.parent.name, "meta")
-            self.assertEqual(child.folder.parent, led.store.planned_folder(parent) / "meta")
+            self.assertEqual(child.folder.parent.name, "records")
+            self.assertEqual(child.folder.parent, Path(tmp) / ".laaw" / "tasks" / "records")
 
     def test_given_unplanned_parent_when_create_subtask_then_fails(self) -> None:
         # Arrange
@@ -392,7 +406,7 @@ class LedgerDeleteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
             a = led.create("A")
-            b = led.create("B", deps=[a.id])
+            led.create("B", deps=[a.id])
             self.flush()
             meta_a = led.get(a.id)
             meta_a.status = "cancelled"

@@ -8,6 +8,7 @@ tree untouched. Public API and printed messages match the previous flat Ledger.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from ..constants import (
     CANCELLED_STATUS,
@@ -16,31 +17,29 @@ from ..constants import (
     CREATED_TASK_MSG,
     DEFAULT_STATUS,
     DEFAULT_TYPE,
-    DEP_NOT_PRESENT_MSG,
     DELETED_TASK_MSG,
-    INVALID_STATUS_MSG,
+    DEP_NOT_PRESENT_MSG,
     DONE_STATUS,
     EMPTY,
     ERROR_PREFIX,
-    NEWLINE,
-    NOTES_FILE,
-    NOTES_TEMPLATE,
+    FOLDER_SEP,
+    INVALID_STATUS_MSG,
     NOT_CANCELLED_MSG,
     NOT_FOUND_MSG,
+    NOTES_FILE,
+    NOTES_TEMPLATE,
     PARENT_NOT_PLANNED_MSG,
     PARENT_NOT_SUPERTASK_MSG,
     RENDERED_MSG,
+    STATUS_SET_MSG,
     STATUSES,
     STILL_DEPENDENT_MSG,
-    STATUS_SET_MSG,
     SUBTASKS_FILE,
     SUPERTASK_TYPE,
     TABLE_HEADER,
     TASKS_INDEX_FILE,
     UPDATED_TASK_MSG,
 )
-from pathlib import Path
-
 from .records import TaskMeta, make_id, slugify
 from .storage import TaskStore
 from .tables import row_for, table
@@ -103,7 +102,7 @@ class Ledger:
             type=type,
             dependencies=list(deps),
             parent=parent,
-            folder=self.store.record_path(task_id, parent),
+            folder=self.store.record_path(task_id),
         )
         self.store.add_meta(meta)
         self.store.write_meta(meta)
@@ -142,9 +141,9 @@ class Ledger:
             planned_folder = self.store.planned_folder(meta)
             if planned_folder.is_dir():
                 new_slug = slugify(name)
-                new_folder = planned_folder.parent / f"{meta.id}_{new_slug}"
+                new_folder = planned_folder.parent / f"{meta.id}{FOLDER_SEP}{new_slug}"
                 self.store.move_folder(planned_folder, new_folder)
-                meta.folder = self.store.record_path(meta.id, meta.parent)
+                meta.folder = self.store.record_path(meta.id)
             meta.name = name
 
         if description is not None:
@@ -182,7 +181,9 @@ class Ledger:
         if meta.status != CANCELLED_STATUS:
             self._fail(NOT_CANCELLED_MSG.format(task_id=task_id, status=meta.status))
         dependents = [m for m in self.store.all_metas() if task_id in m.dependencies]
-        live = [m for m in dependents if m.status not in (DONE_STATUS, CANCELLED_STATUS)]
+        live = [
+            m for m in dependents if m.status not in (DONE_STATUS, CANCELLED_STATUS)
+        ]
         if live:
             ids = COMMA_SPACE.join(m.id for m in live)
             self._fail(STILL_DEPENDENT_MSG.format(ids=ids))
@@ -196,7 +197,11 @@ class Ledger:
     def set_status(self, task_id: str, status: str) -> TaskMeta:
         """Set a task's status in memory (ID, name, deps untouched)."""
         if status not in STATUSES:
-            self._fail(INVALID_STATUS_MSG.format(status=status, statuses=COMMA_SPACE.join(STATUSES)))
+            self._fail(
+                INVALID_STATUS_MSG.format(
+                    status=status, statuses=COMMA_SPACE.join(STATUSES)
+                )
+            )
         meta = self.get(task_id)
         meta.status = status
         self.store.write_meta(meta)
@@ -211,7 +216,9 @@ class Ledger:
         """Buffer regeneration of _tasks.md and all _subtasks.md from the records."""
         tasks = self.store.all_metas()
         top_level = [m for m in tasks if m.parent is None]
-        self.store.write_file(self.store.root / TASKS_INDEX_FILE, self._table(top_level))
+        self.store.write_file(
+            self.store.root / TASKS_INDEX_FILE, self._table(top_level)
+        )
 
         for meta in tasks:
             if meta.type == SUPERTASK_TYPE:

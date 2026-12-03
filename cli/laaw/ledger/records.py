@@ -3,47 +3,31 @@
 from __future__ import annotations
 
 import re
-import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from ..constants import EMPTY, HYPHEN
+from ..constants import HYPHEN
 
 
-def make_id(existing: set[str] | None = None) -> str:
-    """Generate a unique ID from the current local time: LLLL-NNNNN.
+def make_id(existing: set[str] | None = None, now: datetime | None = None) -> str:
+    """Generate a unique ID from the current local time: YY-MM-DD-HHMM.
 
-    LLLL is the days since 1970-01-01 in base26 over A-Z (zero-padded to 4
-    letters); NNNNN is the seconds of day (0-86399) zero-padded to 5 digits.
-    If the ID already exists in `existing`, advances the seconds value by 1
-    (wrapping past 86399 into the next day) until unique.
+    The candidate is `now` (default: local time) truncated to the minute.
+    If it already exists in `existing`, one minute is added, carrying into
+    hour, day, month, and year, until the candidate is unique.
     """
-    now = time.localtime()
-    days_since_epoch = int(time.time() // 86400)
-    seconds_of_day = int(time.time()) % 86400
-    candidate = _encode(days_since_epoch, seconds_of_day)
+    moment = now if now is not None else datetime.now()
+    candidate = _encode(moment)
     while existing and candidate in existing:
-        days_since_epoch, seconds_of_day = _advance(days_since_epoch, seconds_of_day)
-        candidate = _encode(days_since_epoch, seconds_of_day)
+        moment = moment.replace(second=0) + timedelta(minutes=1)
+        candidate = _encode(moment)
     return candidate
 
 
-def _encode(days: int, seconds: int) -> str:
-    """Encode a (days since epoch, seconds of day) pair as LLLL-NNNNN."""
-    letters = []
-    for i in range(4):
-        days, rem = divmod(days, 26)
-        letters.append(chr(ord("A") + rem))
-    return EMPTY.join(reversed(letters)) + HYPHEN + f"{seconds:05d}"
-
-
-def _advance(days: int, seconds: int) -> tuple[int, int]:
-    """Advance one second, wrapping past 86399 into the next day."""
-    seconds += 1
-    if seconds > 86399:
-        days += 1
-        seconds = 0
-    return days, seconds
+def _encode(moment: datetime) -> str:
+    """Encode a datetime truncated to the minute as YY-MM-DD-HHMM."""
+    return f"{moment.year % 100:02d}{HYPHEN}{moment.month:02d}{HYPHEN}{moment.day:02d}{HYPHEN}{moment.hour:02d}{moment.minute:02d}"
 
 
 def slugify(name: str) -> str:
