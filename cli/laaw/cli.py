@@ -90,6 +90,7 @@ from .constants import (
     STORE_TRUE,
     SYNC_HELP,
     SYNC_TASKS_HELP,
+    TASKS_FOLDER,
     TASK_ADD_HELP,
     TASK_DELETE_HELP,
     TASK_EDIT_HELP,
@@ -101,10 +102,8 @@ from .constants import (
 from .config import Config, ConfigError
 from .ledger import Ledger, TaskStore
 from .paths import Paths
-from .sync.tasks import TasksSync
+from .sync import TasksSync, WorkflowSync, SkillsSync
 from .setup.setup import Setup
-from .setup.skills import SkillsSync
-from .setup.workflow import WorkflowSync
 
 
 class Cli:
@@ -127,7 +126,12 @@ class Cli:
         args = self._build_parser().parse_args(argv)
         if args.command == COMMAND_SYNC and args.action == COMMAND_WORKFLOW:
             target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
-            WorkflowSync(self._paths).sync(target)
+            store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
+            try:
+                WorkflowSync(self._paths).sync(target, store=store)
+                store.flush()
+            except SystemExit:
+                raise
             return
         if args.command == COMMAND_SYNC and args.action == COMMAND_SKILLS:
             target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
@@ -150,7 +154,21 @@ class Cli:
             elif args.command == COMMAND_TASKS:
                 self._dispatch_tasks(args)
             elif args.command == COMMAND_SETUP:
-                self._dispatch_setup(args)
+                target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
+                store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
+                try:
+                    Setup(self._paths).run(
+                        target=target,
+                        workflow=getattr(args, ARG_WORKFLOW),
+                        skills=getattr(args, ARG_SKILLS),
+                        no_agents_md=getattr(args, ARG_NO_AGENTS_MD),
+                        tasks_repo=getattr(args, ARG_TASKS_REPO),
+                        tasks_dir=getattr(args, ARG_TASKS_DIR),
+                        store=store,
+                    )
+                    store.flush()
+                except SystemExit:
+                    raise
         except SystemExit:
             raise
 
@@ -191,19 +209,12 @@ class Cli:
             ledger.render()
             store.flush()
 
-    def _dispatch_setup(self, args: argparse.Namespace) -> None:
-        Setup(self._paths).run(
-            target=Path(getattr(args, ARG_PATH)),
-            workflow=getattr(args, ARG_WORKFLOW),
-            skills=getattr(args, ARG_SKILLS),
-            no_agents_md=getattr(args, ARG_NO_AGENTS_MD),
-            tasks_repo=getattr(args, ARG_TASKS_REPO),
-            tasks_dir=getattr(args, ARG_TASKS_DIR),
-        )
 
     def _dispatch_sync_tasks(self, args: argparse.Namespace) -> None:
         config = self._load_config()
-        sync = TasksSync(config.central_repo, config.project, Path().resolve())
+        base = Path().resolve()
+        store = TaskStore(base / DOT_LAAW_DIR / TASKS_FOLDER)
+        sync = TasksSync(config.central_repo, config.project, base=base, store=store)
         if args.subaction == COMMAND_PUSH:
             sync.push()
         else:

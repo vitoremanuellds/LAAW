@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from laaw.constants import GIT_COMMIT_MSG
+from laaw.ledger.storage import TaskStore
 from laaw.sync.tasks import TasksSync
 
 
@@ -143,6 +144,45 @@ class TasksSyncPullTests(unittest.TestCase):
             # Act & Assert
             with self.assertRaises(SystemExit):
                 sync.pull()
+
+
+class TasksSyncStoreTests(unittest.TestCase):
+    def test_given_store_with_pending_ops_when_push_then_flushed_state_in_central(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "project"
+            tasks_dir = base / ".laaw" / "tasks"
+            tasks_dir.mkdir(parents=True)
+            central = Path(tmp) / "central"
+            central.mkdir()
+            store = TaskStore(tasks_dir)
+            # Buffer a record write (simulates pending state)
+            from laaw.ledger.records import TaskMeta
+            meta = TaskMeta(id="AB12CD34", status="not-planned", name="demo", description="", type="simple", dependencies=[], parent=None, folder=tasks_dir / "meta" / "AB12CD34.json")
+            store.add_meta(meta)
+            store.write_meta(meta)
+            sync = TasksSync(central, "proj", base=base, store=store)
+            # Act
+            sync.push()
+            # Assert: flushed record appears in central copy
+            self.assertTrue((central / "proj" / "tasks" / "meta" / "AB12CD34.json").is_file())
+
+    def test_given_store_when_pull_then_store_rebuilt(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "project"
+            tasks_dir = base / ".laaw" / "tasks"
+            tasks_dir.mkdir(parents=True)
+            central = Path(tmp) / "central"
+            (central / "proj" / "tasks" / "meta").mkdir(parents=True)
+            (central / "proj" / "tasks" / "meta" / "AB12CD34.json").write_text(json.dumps({"id": "AB12CD34", "status": "done", "name": "demo", "description": "", "type": "simple", "dependencies": [], "parent": None}))
+            store = TaskStore(tasks_dir)
+            sync = TasksSync(central, "proj", base=base, store=store)
+            # Act
+            sync.pull(force=True)
+            # Assert: store memory reflects the pulled state
+            self.assertIn("AB12CD34", store.meta_ids())
+            self.assertEqual(store.get("AB12CD34").status, "done")
 
 
 if __name__ == "__main__":

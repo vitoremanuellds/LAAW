@@ -12,9 +12,11 @@ from laaw.constants import (
     CENTRAL_PATH_PROMPT,
     CONFIG_FILE,
     DOT_LAAW_DIR,
+    TASKS_FOLDER,
     TASKS_INDEX_FILE,
     WORKFLOW_FOLDER,
 )
+from laaw.ledger.storage import TaskStore
 from laaw.paths import Paths
 from laaw.setup.setup import Setup
 
@@ -152,6 +154,43 @@ class SetupTest(unittest.TestCase):
             Setup(paths, prompt=prompt).run(target)
 
             self.assertEqual(_read_pointer(target)["project"], "p")
+
+
+class SetupStoreTests(unittest.TestCase):
+    def test_given_store_when_cancel_at_central_then_skeleton_written_config_absent(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
+            # Act: prompt returns empty (cancel at central path)
+            Setup(paths, prompt=lambda q: "").run(target, store=store)
+            store.flush()
+            # Assert: skeleton written by workflow sync
+            self.assertTrue((target / DOT_LAAW_DIR / TASKS_FOLDER / TASKS_INDEX_FILE).is_file())
+            self.assertTrue((target / DOT_LAAW_DIR / "context" / "_index.md").is_file())
+            # But config pointer NOT written (cancel before that step)
+            self.assertFalse((target / DOT_LAAW_DIR / CONFIG_FILE).exists())
+
+    def test_given_store_when_full_setup_then_config_written_via_store(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = _fake_checkout(root)
+            target = root / "project"
+            target.mkdir()
+            central = root / "central"
+            store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
+            # Act
+            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central), store=store)
+            store.flush()
+            # Assert: config pointer written via store
+            self.assertTrue((target / DOT_LAAW_DIR / CONFIG_FILE).is_file())
+            ptr = _read_pointer(target)
+            self.assertEqual(ptr["project"], "myproj")
+            self.assertEqual(Path(ptr["central_repo"]), central)
 
 
 if __name__ == "__main__":

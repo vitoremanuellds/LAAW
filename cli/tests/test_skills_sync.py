@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 from laaw.paths import Paths
-from laaw.setup.skills import SkillsSync
+from laaw.sync.skills import SkillsSync
 
 
 def run_sync(dest: Path, root: Path | None = None) -> None:

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..config import Config
 from ..constants import (
@@ -25,11 +27,15 @@ from ..constants import (
     SELECTED_PROJECT_MSG,
     SPACE,
 )
+from ..constants import CONFIG_KEY_CENTRAL_REPO, CONFIG_KEY_PROJECT
 from ..paths import Paths
+from ..sync.skills import SkillsSync
+from ..sync.workflow import WorkflowSync
 from .agents_md import AgentsMdSection
 from .config_writer import ConfigWriter
-from .skills import SkillsSync
-from .workflow import WorkflowSync
+
+if TYPE_CHECKING:
+    from ..ledger.storage import TaskStore
 
 
 class Setup:
@@ -56,12 +62,13 @@ class Setup:
         no_agents_md: bool = False,
         tasks_repo: str | None = None,
         tasks_dir: str | None = None,
+        store: TaskStore | None = None,
     ) -> None:
         target = target.expanduser().resolve()
         if not target.is_dir():
             self._fail(NOT_A_DIRECTORY_MSG.format(target=target))
 
-        WorkflowSync(self._paths).sync(target, Path(workflow) if workflow is not None else None)
+        WorkflowSync(self._paths).sync(target, Path(workflow) if workflow is not None else None, store=store)
         SkillsSync(self._paths).sync(target / (skills or DEFAULT_SKILLS_DEST))
 
         agents = target / AGENTS_MD_FILE
@@ -70,9 +77,9 @@ class Setup:
         else:
             AgentsMdSection(agents).apply()
 
-        self._link_central(target, tasks_repo, tasks_dir)
+        self._link_central(target, tasks_repo, tasks_dir, store)
 
-    def _link_central(self, target: Path, tasks_repo: str | None, tasks_dir: str | None) -> None:
+    def _link_central(self, target: Path, tasks_repo: str | None, tasks_dir: str | None, store: TaskStore | None = None) -> None:
         if tasks_repo is not None:
             central = Path(tasks_repo).expanduser().resolve()
         elif (target / DOT_LAAW_DIR / CONFIG_FILE).is_file():
@@ -87,7 +94,12 @@ class Setup:
         project = self._select_project(central, target, tasks_dir)
         ConfigWriter.create_project(central, project)
         ConfigWriter.commit_if_repo(central, project)
-        ConfigWriter(target).write(central, project)
+        if store is not None:
+            pointer_path = target / DOT_LAAW_DIR / CONFIG_FILE
+            data = {CONFIG_KEY_CENTRAL_REPO: str(central), CONFIG_KEY_PROJECT: project}
+            store.write_file(pointer_path, json.dumps(data, indent=2) + "\n")
+        else:
+            ConfigWriter(target).write(central, project)
         print(POINTER_WRITTEN_MSG.format(path=target / DOT_LAAW_DIR / CONFIG_FILE))
 
     def _select_project(self, central: Path, target: Path, tasks_dir: str | None) -> str:
