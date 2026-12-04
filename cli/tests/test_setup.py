@@ -17,16 +17,16 @@ from laaw.constants import (
     WORKFLOW_FOLDER,
 )
 from laaw.ledger.storage import TaskStore
-from laaw.paths import Paths
-from laaw.setup.setup import Setup
+from laaw.paths import CheckoutRoot
+from laaw.setup.setup import run_setup
 
 
-def _fake_checkout(root: Path) -> Paths:
+def _fake_checkout(root: Path) -> CheckoutRoot:
     (root / "workflow").mkdir(parents=True)
     (root / "workflow" / "workflow.md").write_text("workflow source\n")
     (root / "skills" / "demo").mkdir(parents=True)
     (root / "skills" / "demo" / "SKILL.md").write_text("# demo\n")
-    return Paths(root)
+    return CheckoutRoot(repo_root=root)
 
 
 def _read_pointer(target: Path) -> dict[str, str]:
@@ -42,7 +42,7 @@ class SetupTest(unittest.TestCase):
             target.mkdir()
             central = root / "central"
 
-            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+            run_setup(paths, target, tasks_repo=str(central), prompt=lambda q: "myproj")
 
             self.assertTrue((target / DOT_LAAW_DIR / WORKFLOW_FOLDER / "workflow.md").is_file())
             self.assertTrue((target / DOT_LAAW_DIR / "tasks" / TASKS_INDEX_FILE).is_file())
@@ -62,9 +62,9 @@ class SetupTest(unittest.TestCase):
             target.mkdir()
             central = root / "central"
 
-            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+            run_setup(paths, target, tasks_repo=str(central), prompt=lambda q: "myproj")
             pointer_before = (target / DOT_LAAW_DIR / CONFIG_FILE).read_text()
-            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central))
+            run_setup(paths, target, tasks_repo=str(central), prompt=lambda q: "myproj")
 
             content = (target / "AGENTS.md").read_text()
             self.assertEqual(content.count(AGENTS_MD_BEGIN), 1)
@@ -77,7 +77,7 @@ class SetupTest(unittest.TestCase):
             target = root / "project"
             target.mkdir()
 
-            Setup(paths, prompt=lambda q: "").run(target)
+            run_setup(paths, target, prompt=lambda q: "")
 
             self.assertFalse((target / DOT_LAAW_DIR / CONFIG_FILE).exists())
             self.assertTrue((target / "AGENTS.md").is_file())
@@ -90,7 +90,7 @@ class SetupTest(unittest.TestCase):
             target.mkdir()
             central = root / "central"
 
-            Setup(paths, prompt=lambda q: "p").run(target, workflow=str(target / "wf"), tasks_repo=str(central))
+            run_setup(paths, target, workflow=str(target / "wf"), tasks_repo=str(central), prompt=lambda q: "p")
 
             self.assertTrue((target / "wf" / "workflow.md").is_file())
             self.assertFalse((target / DOT_LAAW_DIR / WORKFLOW_FOLDER).exists())
@@ -103,7 +103,7 @@ class SetupTest(unittest.TestCase):
             target.mkdir()
             central = root / "central"
 
-            Setup(paths, prompt=lambda q: "p").run(target, no_agents_md=True, tasks_repo=str(central))
+            run_setup(paths, target, no_agents_md=True, tasks_repo=str(central), prompt=lambda q: "p")
 
             self.assertFalse((target / "AGENTS.md").exists())
 
@@ -116,7 +116,7 @@ class SetupTest(unittest.TestCase):
             central = root / "central"
             (central / "existing" / "tasks").mkdir(parents=True)
 
-            Setup(paths, prompt=lambda q: "1").run(target, tasks_repo=str(central))
+            run_setup(paths, target, tasks_repo=str(central), prompt=lambda q: "1")
 
             self.assertEqual(_read_pointer(target)["project"], "existing")
 
@@ -131,7 +131,7 @@ class SetupTest(unittest.TestCase):
             def prompt(question: str) -> str:
                 raise AssertionError("prompt not expected: " + question)
 
-            Setup(paths, prompt=prompt).run(target, tasks_repo=str(central), tasks_dir="fixed")
+            run_setup(paths, target, tasks_repo=str(central), tasks_dir="fixed", prompt=prompt)
 
             self.assertEqual(_read_pointer(target)["project"], "fixed")
             self.assertTrue((central / "fixed" / "tasks").is_dir())
@@ -151,7 +151,7 @@ class SetupTest(unittest.TestCase):
                     raise AssertionError("central path prompt was asked: " + question)
                 return "1"
 
-            Setup(paths, prompt=prompt).run(target)
+            run_setup(paths, target, prompt=prompt)
 
             self.assertEqual(_read_pointer(target)["project"], "p")
 
@@ -166,7 +166,7 @@ class SetupStoreTests(unittest.TestCase):
             target.mkdir()
             store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
             # Act: prompt returns empty (cancel at central path)
-            Setup(paths, prompt=lambda q: "").run(target, store=store)
+            run_setup(paths, target, prompt=lambda q: "", store=store)
             store.flush()
             # Assert: skeleton written by workflow sync
             self.assertTrue((target / DOT_LAAW_DIR / TASKS_FOLDER / TASKS_INDEX_FILE).is_file())
@@ -184,7 +184,7 @@ class SetupStoreTests(unittest.TestCase):
             central = root / "central"
             store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
             # Act
-            Setup(paths, prompt=lambda q: "myproj").run(target, tasks_repo=str(central), store=store)
+            run_setup(paths, target, tasks_repo=str(central), store=store, prompt=lambda q: "myproj")
             store.flush()
             # Assert: config pointer written via store
             self.assertTrue((target / DOT_LAAW_DIR / CONFIG_FILE).is_file())

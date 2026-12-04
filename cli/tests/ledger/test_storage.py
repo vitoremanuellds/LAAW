@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.ledger.records import TaskMeta
+from laaw.ledger.records import TaskRecord
 from laaw.ledger.storage import TaskStore
 
 
@@ -60,7 +60,7 @@ class FlushTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         store = TaskStore(root)
         meta = make_meta("T1-00001", name="Test task")
-        store.write_meta(meta)
+        store.write_record(meta)
         # Act / Assert
         self.assertFalse((root / "records" / "T1-00001.json").exists())
 
@@ -69,7 +69,7 @@ class FlushTests(unittest.TestCase):
         root = Path(tempfile.mkdtemp())
         store = TaskStore(root)
         meta = make_meta("T1-00001", name="Test task")
-        store.write_meta(meta)
+        store.write_record(meta)
         # Act
         store.flush()
         # Assert
@@ -110,16 +110,16 @@ class FlushTests(unittest.TestCase):
         # Arrange: buffer a mutation, then no flush (simulating sys.exit before flush)
         root = Path(tempfile.mkdtemp())
         store = TaskStore(root)
-        store.write_meta(make_meta("T1-00001", name="X"))
+        store.write_record(make_meta("T1-00001", name="X"))
         # Act / Assert: disk stays empty
         records_dir = root / "records"
         self.assertTrue(not records_dir.is_dir() or not list(records_dir.iterdir()))
 
 
-def make_meta(task_id: str, name: str) -> TaskMeta:
-    from laaw.ledger.records import TaskMeta
+def make_meta(task_id: str, name: str) -> TaskRecord:
+    from laaw.ledger.records import TaskRecord
 
-    return TaskMeta(
+    return TaskRecord(
         id=task_id,
         status="not-planned",
         name=name,

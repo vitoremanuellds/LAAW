@@ -12,14 +12,14 @@ from laaw.constants import (
     TASKS_INDEX_TEMPLATE,
 )
 from laaw.ledger.storage import TaskStore
-from laaw.paths import Paths
-from laaw.sync.workflow import WorkflowSync
+from laaw.paths import CheckoutRoot
+from laaw.sync.workflow import sync_workflow
 
 
 def run_sync(target: Path) -> None:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        WorkflowSync(Paths()).sync(target)
+        sync_workflow(CheckoutRoot(repo_root=Path(__file__).resolve().parents[2]), target)
 
 
 class WorkflowSyncTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class WorkflowSyncTests(unittest.TestCase):
             run_sync(target)
             # Assert
             workflow_copy = target / ".laaw" / "workflow" / "workflow.md"
-            source = Paths().workflow_dir / "workflow.md"
+            source = Path(__file__).resolve().parents[2] / "workflow" / "workflow.md"
             self.assertTrue(workflow_copy.is_file())
             self.assertEqual(workflow_copy.read_text(), source.read_text())
             self.assertEqual(
@@ -118,7 +118,7 @@ class WorkflowSyncStoreTests(unittest.TestCase):
             target = Path(tmp)
             store = TaskStore(target / ".laaw" / "tasks")
             # Act
-            WorkflowSync(Paths()).sync(target, store=store)
+            sync_workflow(CheckoutRoot(repo_root=Path(__file__).resolve().parents[2]), target, store=store)
             # Assert: skeleton not yet on disk
             self.assertFalse((target / ".laaw" / "tasks" / "_tasks.md").exists())
             self.assertFalse((target / ".laaw" / "context" / "_index.md").exists())
@@ -140,7 +140,7 @@ class WorkflowSyncStoreTests(unittest.TestCase):
             target = Path(tmp)
             store = TaskStore(target / ".laaw" / "tasks")
             # Act
-            WorkflowSync(Paths()).sync(target, store=store)
+            sync_workflow(CheckoutRoot(repo_root=Path(__file__).resolve().parents[2]), target, store=store)
             # Assert: gitignore not yet written
             self.assertFalse((target / ".gitignore").exists())
             # Flush

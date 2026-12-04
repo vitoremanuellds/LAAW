@@ -6,10 +6,11 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from laaw.ledger import Ledger, make_id, slugify
+from laaw.ledger import TaskStore, add_task, delete_task, edit_task, get as op_get, is_planned, plan_task, render_views, set_status, make_id, slugify
 
 
 class SlugifyTests(unittest.TestCase):
+    _led: TaskStore | None = None
     def test_given_name_with_spaces_when_slugified_then_hyphenated(self) -> None:
         # Arrange
         name = "My Task Name"
@@ -36,6 +37,7 @@ class SlugifyTests(unittest.TestCase):
 
 
 class MakeIdTests(unittest.TestCase):
+    _led: TaskStore | None = None
     def test_given_no_existing_when_making_id_then_returns_yy_mm_dd_hhmm(self) -> None:
         # Arrange / Act
         result = make_id()
@@ -88,22 +90,24 @@ class MakeIdTests(unittest.TestCase):
 
 
 class LedgerCreateTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_name_and_desc_when_create_then_record_only_no_folder(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
             # Act
-            meta = led.create("My Task", description="test")
+            meta = add_task(led, "My Task", description="test")
             self.flush()
             # Assert
             self.assertTrue(meta.folder.is_file())
@@ -115,28 +119,28 @@ class LedgerCreateTests(unittest.TestCase):
             self.assertEqual(data["type"], "simple")
             self.assertEqual(data["dependencies"], [])
             # No working folder created at registration.
-            self.assertFalse(led.is_planned(meta.id))
+            self.assertFalse(is_planned(led, meta.id))
 
     def test_given_supertask_when_create_then_record_only_no_subtasks_md(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
             # Act
-            meta = led.create("Super", type="supertask")
+            meta = add_task(led, "Super", type="supertask")
             self.flush()
             # Assert
             self.assertEqual(json.loads(meta.folder.read_text())["type"], "supertask")
-            self.assertFalse(led.is_planned(meta.id))
+            self.assertFalse(is_planned(led, meta.id))
 
     def test_given_planned_parent_when_create_subtask_then_record_in_flat_records(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            parent = led.create("Super", type="supertask")
-            led.plan(parent.id)
+            parent = add_task(led, "Super", type="supertask")
+            plan_task(led, parent.id)
             self.flush()
             # Act
-            child = led.create("Sub", parent=parent.id)
+            child = add_task(led, "Sub", parent=parent.id)
             self.flush()
             # Assert
             self.assertEqual(child.parent, parent.id)
@@ -148,10 +152,10 @@ class LedgerCreateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            parent = led.create("Super", type="supertask")
+            parent = add_task(led, "Super", type="supertask")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.create("Sub", parent=parent.id)
+                add_task(led, "Sub", parent=parent.id)
 
     def test_given_unknown_parent_when_create_then_fails(self) -> None:
         # Arrange
@@ -159,16 +163,16 @@ class LedgerCreateTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.create("Sub", parent="NONEXIST")
+                add_task(led, "Sub", parent="NONEXIST")
 
     def test_given_non_supertask_parent_when_create_then_fails(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            simple = led.create("Simple")
+            simple = add_task(led, "Simple")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.create("Sub", parent=simple.id)
+                add_task(led, "Sub", parent=simple.id)
 
     def test_given_unknown_dep_when_create_then_fails(self) -> None:
         # Arrange
@@ -176,42 +180,44 @@ class LedgerCreateTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.create("T", deps=["FAKEID"])
+                add_task(led, "T", deps=["FAKEID"])
 
     def test_given_valid_deps_when_create_then_deps_recorded(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
-            b = led.create("B")
+            a = add_task(led, "A")
+            b = add_task(led, "B")
             # Act
-            meta = led.create("C", deps=[a.id, b.id])
+            meta = add_task(led, "C", deps=[a.id, b.id])
             # Assert
             self.assertEqual(meta.dependencies, [a.id, b.id])
 
 
 class LedgerPlanTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_registered_task_when_plan_then_folder_with_notes(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("My Task")
+            meta = add_task(led, "My Task")
             # Act
-            led.plan(meta.id)
+            plan_task(led, meta.id)
             self.flush()
             # Assert
-            self.assertTrue(led.is_planned(meta.id))
-            folder = led.store.planned_folder(led.get(meta.id))
+            self.assertTrue(is_planned(led, meta.id))
+            folder = led.planned_folder(op_get(led, meta.id))
             self.assertTrue(folder.is_dir())
             self.assertTrue((folder / "notes.md").is_file())
 
@@ -219,46 +225,48 @@ class LedgerPlanTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("Super", type="supertask")
+            meta = add_task(led, "Super", type="supertask")
             # Act
-            led.plan(meta.id)
+            plan_task(led, meta.id)
             self.flush()
             # Assert
-            folder = led.store.planned_folder(led.get(meta.id))
+            folder = led.planned_folder(op_get(led, meta.id))
             self.assertTrue((folder / "_subtasks.md").is_file())
 
     def test_given_planned_task_when_plan_again_then_fails(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("T")
-            led.plan(meta.id)
+            meta = add_task(led, "T")
+            plan_task(led, meta.id)
             self.flush()
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.plan(meta.id)
+                plan_task(led, meta.id)
 
 
 class LedgerUpdateTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_rename_unplanned_when_update_then_record_slug_changes_id_unchanged(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("Original")
+            meta = add_task(led, "Original")
             original_id = meta.id
             # Act
-            led.update(original_id, name="Renamed")
-            fresh = led.get(original_id)
+            edit_task(led, original_id, name="Renamed")
+            fresh = op_get(led, original_id)
             # Assert
             self.assertEqual(fresh.name, "Renamed")
             self.assertIn(original_id, str(fresh.folder))
@@ -267,15 +275,15 @@ class LedgerUpdateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("Original")
-            led.plan(meta.id)
+            meta = add_task(led, "Original")
+            plan_task(led, meta.id)
             self.flush()
-            old_folder = led.store.planned_folder(led.get(meta.id))
+            old_folder = led.planned_folder(op_get(led, meta.id))
             # Act
-            led.update(meta.id, name="Renamed")
+            edit_task(led, meta.id, name="Renamed")
             self.flush()
-            fresh = led.get(meta.id)
-            new_folder = led.store.planned_folder(fresh)
+            fresh = op_get(led, meta.id)
+            new_folder = led.planned_folder(fresh)
             # Assert
             self.assertTrue(new_folder.is_dir())
             self.assertFalse(old_folder.exists())
@@ -284,10 +292,10 @@ class LedgerUpdateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("T", type="simple")
+            meta = add_task(led, "T", type="simple")
             # Act
-            led.update(meta.id, type="supertask")
-            fresh = led.get(meta.id)
+            edit_task(led, meta.id, type="supertask")
+            fresh = op_get(led, meta.id)
             # Assert
             self.assertEqual(fresh.type, "supertask")
 
@@ -295,23 +303,23 @@ class LedgerUpdateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            parent = led.create("P", type="supertask")
-            led.plan(parent.id)
+            parent = add_task(led, "P", type="supertask")
+            plan_task(led, parent.id)
             self.flush()
-            led.create("C", parent=parent.id)
+            add_task(led, "C", parent=parent.id)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.update(parent.id, type="simple")
+                edit_task(led, parent.id, type="simple")
 
     def test_given_add_dep_when_update_then_dep_recorded(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
-            b = led.create("B")
+            a = add_task(led, "A")
+            b = add_task(led, "B")
             # Act
-            led.update(b.id, add_dep=a.id)
-            fresh = led.get(b.id)
+            edit_task(led, b.id, add_dep=a.id)
+            fresh = op_get(led, b.id)
             # Assert
             self.assertEqual(fresh.dependencies, [a.id])
 
@@ -319,20 +327,20 @@ class LedgerUpdateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
+            a = add_task(led, "A")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.update(a.id, add_dep="FAKEID")
+                edit_task(led, a.id, add_dep="FAKEID")
 
     def test_given_remove_dep_when_update_then_dep_removed(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
-            b = led.create("B", deps=[a.id])
+            a = add_task(led, "A")
+            b = add_task(led, "B", deps=[a.id])
             # Act
-            led.update(b.id, remove_dep=a.id)
-            fresh = led.get(b.id)
+            edit_task(led, b.id, remove_dep=a.id)
+            fresh = op_get(led, b.id)
             # Assert
             self.assertEqual(fresh.dependencies, [])
 
@@ -340,44 +348,46 @@ class LedgerUpdateTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
+            a = add_task(led, "A")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.update(a.id, remove_dep="FAKEID")
+                edit_task(led, a.id, remove_dep="FAKEID")
 
 
 class LedgerDeleteTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_non_cancelled_when_delete_then_fails(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("T")
+            meta = add_task(led, "T")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.delete(meta.id)
+                delete_task(led, meta.id)
 
     def test_given_cancelled_unplanned_when_delete_then_record_removed(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("T")
+            meta = add_task(led, "T")
             self.flush()
             meta.status = "cancelled"
-            led.store.write_meta(meta)
+            led.write_record(meta)
             self.flush()
             record_path = meta.folder
             # Act
-            led.delete(meta.id)
+            delete_task(led, meta.id)
             self.flush()
             # Assert
             self.assertFalse(record_path.exists())
@@ -386,67 +396,69 @@ class LedgerDeleteTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("T")
-            led.plan(meta.id)
+            meta = add_task(led, "T")
+            plan_task(led, meta.id)
             self.flush()
-            folder = led.store.planned_folder(led.get(meta.id))
-            m = led.get(meta.id)
+            folder = led.planned_folder(op_get(led, meta.id))
+            m = op_get(led, meta.id)
             m.status = "cancelled"
-            led.store.write_meta(m)
+            led.write_record(m)
             self.flush()
             # Act
-            led.delete(meta.id)
+            delete_task(led, meta.id)
             self.flush()
             # Assert
             self.assertFalse(folder.exists())
-            self.assertEqual(led.scan(), [])
+            self.assertEqual(led.all_records(), [])
 
     def test_given_cancelled_with_dependent_when_delete_then_fails(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("A")
-            led.create("B", deps=[a.id])
+            a = add_task(led, "A")
+            add_task(led, "B", deps=[a.id])
             self.flush()
-            meta_a = led.get(a.id)
+            meta_a = op_get(led, a.id)
             meta_a.status = "cancelled"
-            led.store.write_meta(meta_a)
+            led.write_record(meta_a)
             self.flush()
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.delete(a.id)
+                delete_task(led, a.id)
 
 
 class LedgerRenderTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_empty_tasks_when_render_then_header_only(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
             # Act
-            led.render()
+            render_views(led)
             self.flush()
             # Assert
             content = (Path(tmp) / ".laaw" / "tasks" / "_tasks.md").read_text()
-            self.assertIn("| ID | Status | Name |", content)
+            self.assertEqual(content.rstrip(), "# Tasks")
 
     def test_given_tasks_when_render_then_rows_present(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            a = led.create("Alpha")
-            b = led.create("Beta")
+            a = add_task(led, "Alpha")
+            b = add_task(led, "Beta")
             # Act
-            led.render()
+            render_views(led)
             self.flush()
             # Assert
             content = (Path(tmp) / ".laaw" / "tasks" / "_tasks.md").read_text()
@@ -458,41 +470,43 @@ class LedgerRenderTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            parent = led.create("P", type="supertask")
-            led.plan(parent.id)
+            parent = add_task(led, "P", type="supertask")
+            plan_task(led, parent.id)
             self.flush()
-            child = led.create("C", parent=parent.id)
+            child = add_task(led, "C", parent=parent.id)
             # Act
-            led.render()
+            render_views(led)
             self.flush()
             # Assert
-            folder = led.store.planned_folder(led.get(parent.id))
+            folder = led.planned_folder(op_get(led, parent.id))
             sub_content = (folder / "_subtasks.md").read_text()
             self.assertIn(child.id, sub_content)
 
 
 class LedgerStatusTests(unittest.TestCase):
-    def _ledger(self, tmp: str) -> Ledger:
+    _led: TaskStore | None = None
+    def _ledger(self, tmp: str) -> TaskStore:
         tasks = Path(tmp) / ".laaw" / "tasks"
         tasks.mkdir(parents=True)
-        led = Ledger(tasks)
+        led = TaskStore(tasks)
         self._led = led
         return led
 
     def flush(self) -> None:
-        self._led.store.flush()
+        assert self._led is not None
+        self._led.flush()
 
     def test_given_task_when_set_status_to_valid_then_record_updated_others_untouched(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("My Task", description="desc")
+            meta = add_task(led, "My Task", description="desc")
             # Act
-            result = led.set_status(meta.id, "planning")
+            result = set_status(led, meta.id, "planning")
             self.flush()
             # Assert
             self.assertEqual(result.status, "planning")
-            data = json.loads(led.get(meta.id).folder.read_text())
+            data = json.loads(op_get(led, meta.id).folder.read_text())
             self.assertEqual(data["status"], "planning")
             self.assertEqual(data["name"], "My Task")
             self.assertEqual(data["description"], "desc")
@@ -502,10 +516,10 @@ class LedgerStatusTests(unittest.TestCase):
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
             led = self._ledger(tmp)
-            meta = led.create("My Task")
+            meta = add_task(led, "My Task")
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.set_status(meta.id, "bogus")
+                set_status(led, meta.id, "bogus")
 
     def test_given_unknown_id_when_set_status_then_fails(self) -> None:
         # Arrange
@@ -513,7 +527,7 @@ class LedgerStatusTests(unittest.TestCase):
             led = self._ledger(tmp)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                led.set_status("NOPE", "planning")
+                set_status(led, "NOPE", "planning")
 
 
 if __name__ == "__main__":

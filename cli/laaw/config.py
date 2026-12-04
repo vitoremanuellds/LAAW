@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from .constants import (
@@ -20,6 +21,7 @@ class ConfigError(Exception):
     """Raised when the config file is missing, invalid JSON, or missing keys."""
 
 
+@dataclass(frozen=True)
 class Config:
     """The central-repo pointer stored at .laaw/config.json in a project.
 
@@ -31,18 +33,23 @@ class Config:
     central_repo: Path
     project: str
 
-    def __init__(self, base: Path = Path()) -> None:
-        self.path = base / DOT_LAAW_DIR / CONFIG_FILE
-        if not self.path.is_file():
-            raise ConfigError(CONFIG_MISSING_MSG.format(path=self.path))
-        try:
-            data = json.loads(self.path.read_text())
-        except json.JSONDecodeError as e:
-            raise ConfigError(CONFIG_INVALID_JSON_MSG.format(path=self.path)) from e
-        if not isinstance(data, dict):
-            raise ConfigError(CONFIG_INVALID_JSON_MSG.format(path=self.path))
-        for key in (CONFIG_KEY_CENTRAL_REPO, CONFIG_KEY_PROJECT):
-            if key not in data:
-                raise ConfigError(CONFIG_MISSING_KEY_MSG.format(path=self.path, key=key))
-        self.central_repo = Path(data[CONFIG_KEY_CENTRAL_REPO]).expanduser()
-        self.project = str(data[CONFIG_KEY_PROJECT])
+
+def load_config(base: Path = Path()) -> Config:
+    """Read and validate the config pointer at <base>/.laaw/config.json."""
+    path = base / DOT_LAAW_DIR / CONFIG_FILE
+    if not path.is_file():
+        raise ConfigError(CONFIG_MISSING_MSG.format(path=path))
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as e:
+        raise ConfigError(CONFIG_INVALID_JSON_MSG.format(path=path)) from e
+    if not isinstance(data, dict):
+        raise ConfigError(CONFIG_INVALID_JSON_MSG.format(path=path))
+    for key in (CONFIG_KEY_CENTRAL_REPO, CONFIG_KEY_PROJECT):
+        if key not in data:
+            raise ConfigError(CONFIG_MISSING_KEY_MSG.format(path=path, key=key))
+    return Config(
+        path=path,
+        central_repo=Path(str(data[CONFIG_KEY_CENTRAL_REPO])).expanduser(),
+        project=str(data[CONFIG_KEY_PROJECT]),
+    )

@@ -13,33 +13,24 @@ from ..constants import (
     NO_SKILLS_MSG,
     SKILLS_SYNCED_MSG,
 )
-from ..paths import Paths
 
 
-class SkillsSync:
-    """Copies every skill folder from the LAAW checkout into a destination."""
+def sync_skills(skills_dir: Path, dest: Path) -> None:
+    """Copy every skill folder from the LAAW checkout into `dest`."""
+    if not skills_dir.is_dir():
+        _fail(NOT_IN_CHECKOUT_MSG.format(src=skills_dir))
 
-    _paths: Paths
+    skills = sorted(p for p in skills_dir.iterdir() if p.is_dir())
+    if not skills:
+        _fail(NO_SKILLS_MSG.format(src=skills_dir))
 
-    def __init__(self, paths: Paths) -> None:
-        self._paths = paths
+    dest.mkdir(parents=True, exist_ok=True)
+    for skill in skills:
+        shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True)
+        print(COPIED_MSG.format(name=skill.name, dest=dest / skill.name))
 
-    def sync(self, dest: Path) -> None:
-        src = self._paths.skills_dir
-        if not src.is_dir():
-            self._fail(NOT_IN_CHECKOUT_MSG.format(src=src))
+    print(SKILLS_SYNCED_MSG.format(count=len(skills), dest=dest))
 
-        skills = sorted(p for p in src.iterdir() if p.is_dir())
-        if not skills:
-            self._fail(NO_SKILLS_MSG.format(src=src))
 
-        dest.mkdir(parents=True, exist_ok=True)
-        for skill in skills:
-            shutil.copytree(skill, dest / skill.name, dirs_exist_ok=True)
-            print(COPIED_MSG.format(name=skill.name, dest=dest / skill.name))
-
-        print(SKILLS_SYNCED_MSG.format(count=len(skills), dest=dest))
-
-    @staticmethod
-    def _fail(message: str) -> None:
-        sys.exit(ERROR_PREFIX.format(message=message))
+def _fail(message: str) -> None:
+    sys.exit(ERROR_PREFIX.format(message=message))

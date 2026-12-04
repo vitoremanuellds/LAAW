@@ -1,4 +1,4 @@
-"""Tests for the TasksSync class."""
+"""Tests for the tasks push/pull functions."""
 
 import json
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from laaw.constants import GIT_COMMIT_MSG
 from laaw.ledger.storage import TaskStore
-from laaw.sync.tasks import TasksSync
+from laaw.sync.tasks import pull_tasks, push_tasks
 
 
 class TasksSyncPushTests(unittest.TestCase):
@@ -30,9 +30,8 @@ class TasksSyncPushTests(unittest.TestCase):
             subprocess.run(("git", "init", "-q"), cwd=central, check=True, capture_output=True)
             subprocess.run(("git", "config", "user.email", "t@t"), cwd=central, check=True)
             subprocess.run(("git", "config", "user.name", "t"), cwd=central, check=True)
-            sync = TasksSync(central, "proj", base=base)
             # Act
-            sync.push()
+            push_tasks(central, 'proj', base=base)
             # Assert
             self.assertTrue((central / "proj" / "tasks" / "ab12cd34_demo" / "meta.json").is_file())
             log = subprocess.run(("git", "log", "--format=%s", "-n", "1"), cwd=central, capture_output=True, text=True)
@@ -46,9 +45,8 @@ class TasksSyncPushTests(unittest.TestCase):
             (tasks / "_tasks.md").write_text("# Task table\n")
             central = Path(tmp) / "central"
             central.mkdir()
-            sync = TasksSync(central, "proj", base=base)
             # Act
-            sync.push()
+            push_tasks(central, 'proj', base=base)
             # Assert
             self.assertEqual((central / "proj" / "tasks" / "_tasks.md").read_text(), "# Task table\n")
             self.assertFalse((central / ".git").exists())
@@ -58,10 +56,9 @@ class TasksSyncPushTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp) / "project"
             self._project(base)
-            sync = TasksSync(Path(tmp) / "no-such-central", "proj", base=base)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                sync.push()
+                push_tasks(Path(tmp) / "no-such-central", "proj", base=base)
 
     def test_given_missing_local_tasks_when_push_then_fails(self) -> None:
         # Arrange
@@ -70,10 +67,9 @@ class TasksSyncPushTests(unittest.TestCase):
             (base / ".laaw").mkdir(parents=True)
             central = Path(tmp) / "central"
             central.mkdir()
-            sync = TasksSync(central, "proj", base=base)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                sync.push()
+                push_tasks(central, 'proj', base=base)
 
 
 class TasksSyncPullTests(unittest.TestCase):
@@ -91,9 +87,8 @@ class TasksSyncPullTests(unittest.TestCase):
             base = Path(tmp) / "project"
             (base / ".laaw" / "tasks").mkdir(parents=True)
             central = self._central(Path(tmp))
-            sync = TasksSync(central, "proj", base=base)
             # Act
-            sync.pull()
+            pull_tasks(central, 'proj', base=base)
             # Assert
             self.assertEqual((base / ".laaw" / "tasks" / "_tasks.md").read_text(), "# Task table\n")
             self.assertTrue((base / ".laaw" / "tasks" / "ab12cd34_demo" / "meta.json").is_file())
@@ -108,10 +103,9 @@ class TasksSyncPullTests(unittest.TestCase):
             stale.mkdir()
             (stale / "meta.json").write_text(json.dumps({"id": "ZZ987654"}))
             central = self._central(Path(tmp))
-            sync = TasksSync(central, "proj", base=base)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                sync.pull()
+                pull_tasks(central, 'proj', base=base)
             self.assertTrue(stale.is_dir())
             self.assertFalse((local_tasks / "ab12cd34_demo").exists())
 
@@ -125,9 +119,8 @@ class TasksSyncPullTests(unittest.TestCase):
             stale.mkdir()
             (stale / "meta.json").write_text(json.dumps({"id": "ZZ987654"}))
             central = self._central(Path(tmp))
-            sync = TasksSync(central, "proj", base=base)
             # Act
-            sync.pull(force=True)
+            pull_tasks(central, 'proj', base=base, force=True)
             # Assert
             self.assertFalse(stale.exists())
             self.assertTrue((local_tasks / "ab12cd34_demo" / "meta.json").is_file())
@@ -140,10 +133,9 @@ class TasksSyncPullTests(unittest.TestCase):
             (base / ".laaw" / "tasks").mkdir(parents=True)
             central = Path(tmp) / "central"
             central.mkdir()
-            sync = TasksSync(central, "proj", base=base)
             # Act & Assert
             with self.assertRaises(SystemExit):
-                sync.pull()
+                pull_tasks(central, 'proj', base=base)
 
 
 class TasksSyncStoreTests(unittest.TestCase):
@@ -157,13 +149,12 @@ class TasksSyncStoreTests(unittest.TestCase):
             central.mkdir()
             store = TaskStore(tasks_dir)
             # Buffer a record write (simulates pending state)
-            from laaw.ledger.records import TaskMeta
-            meta = TaskMeta(id="AB12CD34", status="not-planned", name="demo", description="", type="simple", dependencies=[], parent=None, folder=tasks_dir / "records" / "AB12CD34.json")
-            store.add_meta(meta)
-            store.write_meta(meta)
-            sync = TasksSync(central, "proj", base=base, store=store)
+            from laaw.ledger.records import TaskRecord
+            meta = TaskRecord(id="AB12CD34", status="not-planned", name="demo", description="", type="simple", dependencies=[], parent=None, folder=tasks_dir / "records" / "AB12CD34.json")
+            store.add_record(meta)
+            store.write_record(meta)
             # Act
-            sync.push()
+            push_tasks(central, 'proj', base=base, store=store)
             # Assert: flushed record appears in central copy
             self.assertTrue((central / "proj" / "tasks" / "records" / "AB12CD34.json").is_file())
 
@@ -177,11 +168,10 @@ class TasksSyncStoreTests(unittest.TestCase):
             (central / "proj" / "tasks" / "records").mkdir(parents=True)
             (central / "proj" / "tasks" / "records" / "AB12CD34.json").write_text(json.dumps({"id": "AB12CD34", "status": "done", "name": "demo", "description": "", "type": "simple", "dependencies": [], "parent": None}))
             store = TaskStore(tasks_dir)
-            sync = TasksSync(central, "proj", base=base, store=store)
             # Act
-            sync.pull(force=True)
+            pull_tasks(central, 'proj', base=base, store=store, force=True)
             # Assert: store memory reflects the pulled state
-            self.assertIn("AB12CD34", store.meta_ids())
+            self.assertIn("AB12CD34", store.record_ids())
             self.assertEqual(store.get("AB12CD34").status, "done")
 
 

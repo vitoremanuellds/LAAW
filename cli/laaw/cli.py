@@ -99,11 +99,11 @@ from .constants import (
     TYPE_HELP,
     WORKFLOW_HELP,
 )
-from .config import Config, ConfigError
-from .ledger import Ledger, TaskStore
-from .paths import Paths
-from .sync import TasksSync, WorkflowSync, SkillsSync
-from .setup.setup import Setup
+from .config import Config, ConfigError, load_config
+from .ledger import TaskStore, add_task, delete_task, edit_task, render_views, row_for, set_status
+from .paths import CheckoutRoot, checkout_root
+from .sync import pull_tasks, push_tasks, sync_skills, sync_workflow
+from .setup import run_setup
 
 
 class Cli:
@@ -113,14 +113,14 @@ class Cli:
     (with the `cli/` directory on `PYTHONPATH`).
     """
 
-    _paths: Paths
+    _checkout_root: CheckoutRoot
 
     @staticmethod
     def _fail(message: str) -> None:
         sys.exit(ERROR_PREFIX.format(message=message))
 
     def __init__(self) -> None:
-        self._paths = Paths()
+        self._checkout_root = checkout_root()
 
     def run(self, argv: list[str] | None = None) -> None:
         args = self._build_parser().parse_args(argv)
@@ -128,14 +128,14 @@ class Cli:
             target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
             store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
             try:
-                WorkflowSync(self._paths).sync(target, store=store)
+                sync_workflow(self._checkout_root, target, store=store)
                 store.flush()
             except SystemExit:
                 raise
             return
         if args.command == COMMAND_SYNC and args.action == COMMAND_SKILLS:
             target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
-            SkillsSync(self._paths).sync(target)
+            sync_skills(self._checkout_root.skills_dir, target)
             return
         # Load the config once after command identification, for the commands that need it.
         try:
@@ -143,9 +143,8 @@ class Cli:
                 self._dispatch_sync_tasks(args)
             elif args.command == COMMAND_TASK:
                 store = TaskStore(Path().resolve() / ".laaw" / "tasks")
-                ledger = Ledger(store)
                 try:
-                    self._dispatch_task(args, ledger)
+                    self._dispatch_task(args, store)
                     store.flush()
                 except SystemExit:
                     raise
@@ -157,7 +156,8 @@ class Cli:
                 target = Path(getattr(args, ARG_PATH)).expanduser().resolve()
                 store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
                 try:
-                    Setup(self._paths).run(
+                    run_setup(
+                        self._checkout_root,
                         target=target,
                         workflow=getattr(args, ARG_WORKFLOW),
                         skills=getattr(args, ARG_SKILLS),
@@ -172,20 +172,22 @@ class Cli:
         except SystemExit:
             raise
 
-    def _dispatch_task(self, args: argparse.Namespace, ledger: Ledger) -> None:
+    def _dispatch_task(self, args: argparse.Namespace, store: TaskStore) -> None:
         if args.action == "add":
             deps = [d.strip() for d in getattr(args, ARG_DEPS, EMPTY).split(",") if d.strip()] if getattr(args, ARG_DEPS) else []
-            meta = ledger.create(
+            meta = add_task(
+                store,
                 name=getattr(args, ARG_NAME),
                 description=getattr(args, ARG_DESCRIPTION, EMPTY),
                 type=getattr(args, ARG_TYPE, "simple"),
                 deps=deps,
                 parent=getattr(args, ARG_PARENT),
             )
-            ledger.render()
-            print(ledger.row_for(meta.id))
+            render_views(store)
+            print(row_for(store, meta.id))
         elif args.action == "edit":
-            meta = ledger.update(
+            meta = edit_task(
+                store,
                 task_id=getattr(args, ARG_ID),
                 name=getattr(args, ARG_NAME),
                 description=getattr(args, ARG_DESCRIPTION),
@@ -193,20 +195,19 @@ class Cli:
                 add_dep=getattr(args, ARG_ADD_DEP),
                 remove_dep=getattr(args, ARG_REMOVE_DEP),
             )
-            ledger.render()
-            print(ledger.row_for(meta.id))
+            render_views(store)
+            print(row_for(store, meta.id))
         elif args.action == "delete":
-            ledger.delete(getattr(args, ARG_ID))
+            delete_task(store, getattr(args, ARG_ID))
         elif args.action == COMMAND_STATUS:
-            meta = ledger.set_status(getattr(args, ARG_ID), getattr(args, ARG_STATUS))
-            ledger.render()
-            print(ledger.row_for(meta.id))
+            meta = set_status(store, getattr(args, ARG_ID), getattr(args, ARG_STATUS))
+            render_views(store)
+            print(row_for(store, meta.id))
 
     def _dispatch_tasks(self, args: argparse.Namespace) -> None:
         if args.action == "render":
             store = TaskStore(Path().resolve() / ".laaw" / "tasks")
-            ledger = Ledger(store)
-            ledger.render()
+            render_views(store)
             store.flush()
 
 
@@ -214,15 +215,14 @@ class Cli:
         config = self._load_config()
         base = Path().resolve()
         store = TaskStore(base / DOT_LAAW_DIR / TASKS_FOLDER)
-        sync = TasksSync(config.central_repo, config.project, base=base, store=store)
         if args.subaction == COMMAND_PUSH:
-            sync.push()
+            push_tasks(config.central_repo, config.project, base=base, store=store)
         else:
-            sync.pull(force=getattr(args, ARG_FORCE))
+            pull_tasks(config.central_repo, config.project, base=base, store=store, force=getattr(args, ARG_FORCE))
 
     def _load_config(self) -> Config:
         try:
-            return Config(Path().resolve())
+            return load_config(Path().resolve())
         except ConfigError as e:
             self._fail(str(e))
             raise AssertionError("unreachable")
@@ -233,7 +233,7 @@ class Cli:
             print(AUTO_PUSH_SKIPPED_MSG.format(path=str(config_path)))
             return
         config = self._load_config()
-        TasksSync(config.central_repo, config.project, Path().resolve()).push()
+        push_tasks(config.central_repo, config.project, Path().resolve())
 
     def _build_parser(self) -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser(prog=PROG)

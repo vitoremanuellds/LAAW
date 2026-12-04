@@ -1,4 +1,4 @@
-"""Task ledger records: the TaskMeta dataclass and ID/slug helpers."""
+"""Task ledger records: the TaskRecord dataclass and ID/slug helpers."""
 
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ def slugify(name: str) -> str:
 
 
 @dataclass
-class TaskMeta:
-    """One task's ledger record (the contents of a <id>.json file)."""
+class TaskRecord:
+    """One task's ledger record (the contents of a records/<id>.json file)."""
 
     id: str
     status: str

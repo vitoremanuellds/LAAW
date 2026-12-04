@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 
-class Paths:
-    """Resolves the LAAW checkout root and the source locations it ships from."""
+def checkout_root() -> CheckoutRoot:
+    """The LAAW checkout that ships the CLI code."""
+    return CheckoutRoot(repo_root=Path(__file__).resolve().parents[2])
+
+
+@dataclass(frozen=True)
+class CheckoutRoot:
+    """The LAAW checkout root and the source locations it ships from."""
 
     repo_root: Path
-
-    def __init__(self, repo_root: Path | None = None) -> None:
-        default = Path(__file__).resolve().parents[2]
-        self.repo_root = (repo_root or default).resolve()
 
     @property
     def workflow_dir(self) -> Path:

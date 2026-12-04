@@ -1,16 +1,17 @@
 """Task ledger storage: all .laaw/ file I/O for the ledger, buffered.
 
-TaskStore owns every path under .laaw/ (meta/ records, working folders, notes,
-tables). `load()` reads records into memory; mutations are recorded as pending
-ops and applied only by `flush()`, so a failed command leaves disk untouched.
+TaskStore owns every path under the tasks root (records/, working folders,
+notes, views). `load()` reads records into memory; mutations are recorded as
+typed pending ops and applied only by `flush()`, so a failed command leaves
+disk untouched.
 """
 
 from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 from ..constants import (
     DEFAULT_TYPE,
@@ -19,19 +20,67 @@ from ..constants import (
     NEWLINE,
     RECORDS_FOLDER,
 )
-from .records import TaskMeta, slugify
+from .records import TaskRecord, slugify
+
+
+@dataclass
+class CreateFolder:
+    """Create a working folder with its initial files."""
+
+    folder: Path
+    files: dict[str, str]
+
+
+@dataclass
+class MoveFolder:
+    """Rename/move a working folder."""
+
+    src: Path
+    dst: Path
+
+
+@dataclass
+class RemoveFolder:
+    """Remove a working folder tree."""
+
+    folder: Path
+
+
+@dataclass
+class WriteRecord:
+    """Write one record JSON into the flat records/ folder."""
+
+    record: TaskRecord
+
+
+@dataclass
+class WriteFile:
+    """Write a plain file (views, notes, config pointer)."""
+
+    path: Path
+    content: str
+
+
+@dataclass
+class DeleteFile:
+    """Remove a single file (a record JSON)."""
+
+    path: Path
+
+
+Op = CreateFolder | MoveFolder | RemoveFolder | WriteRecord | WriteFile | DeleteFile
 
 
 class TaskStore:
-    """Reads the nested meta/ ledger into memory; writes buffered state on flush."""
+    """Reads the flat records/ ledger into memory; writes buffered state on flush."""
 
     root: Path
-    _metas: dict[str, TaskMeta]
-    _ops: list[tuple[str, object]]  # (kind, payload) — applied in order by flush()
+    _records: dict[str, TaskRecord]
+    _ops: list[Op]
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        self._metas = {}
+        self._records = {}
         self._ops = []
         self.load()
 
@@ -41,128 +90,114 @@ class TaskStore:
         """The records/<id>.json path — one flat folder for every task."""
         return self.root / RECORDS_FOLDER / f"{task_id}.json"
 
-    def planned_folder(self, meta: TaskMeta) -> Path:
+    def planned_folder(self, record: TaskRecord) -> Path:
         """The working folder path for a task (may not exist yet)."""
-        base = self._base_for(meta.parent)
-        return base / f"{meta.id}{FOLDER_SEP}{slugify(meta.name)}"
+        base = self._base_for(record.parent)
+        return base / f"{record.id}{FOLDER_SEP}{slugify(record.name)}"
 
     # --- core API ---
 
-    def load(self) -> list[TaskMeta]:
-        """Walk every meta/ folder and read all TaskMeta records into memory."""
-        self._metas = {}
-        if not self.root.is_dir():
-            return []
+    def load(self) -> list[TaskRecord]:
+        """Read all records from the flat records/ folder into memory."""
+        self._records = {}
         records_dir = self.root / RECORDS_FOLDER
         if not records_dir.is_dir():
             return []
         for path in sorted(records_dir.glob("*.json")):
-            meta = self._load_meta(path)
-            if meta is not None:
-                self._metas[meta.id] = meta
-        return list(self._metas.values())
+            record = self._load_record(path)
+            if record is not None:
+                self._records[record.id] = record
+        return list(self._records.values())
 
-    def get(self, task_id: str) -> TaskMeta:
+    def get(self, task_id: str) -> TaskRecord:
         """Find a task by ID in the in-memory set. Raises KeyError."""
-        return self._find(task_id)
+        return self._records[task_id]
 
-    def all_metas(self) -> list[TaskMeta]:
+    def all_records(self) -> list[TaskRecord]:
         """All in-memory records as a list."""
-        return list(self._metas.values())
+        return list(self._records.values())
 
-    def meta_ids(self) -> set[str]:
+    def record_ids(self) -> set[str]:
         """All in-memory record IDs."""
-        return set(self._metas)
+        return set(self._records)
 
-    def add_meta(self, meta: TaskMeta) -> None:
+    def add_record(self, record: TaskRecord) -> None:
         """Add a record to the in-memory set (no disk write)."""
-        self._metas[meta.id] = meta
+        self._records[record.id] = record
 
-    def remove_meta(self, task_id: str) -> None:
+    def remove_record(self, task_id: str) -> None:
         """Remove a record from the in-memory set."""
-        del self._metas[task_id]
+        del self._records[task_id]
 
-    def children_of(self, parent_id: str) -> list[TaskMeta]:
+    def children_of(self, parent_id: str) -> list[TaskRecord]:
         """Records whose parent is the given ID."""
-        return [m for m in self._metas.values() if m.parent == parent_id]
+        return [r for r in self._records.values() if r.parent == parent_id]
 
     # --- buffered mutations (applied on flush) ---
 
-    def write_meta(self, meta: TaskMeta) -> None:
-        """Buffer a record write (creates the parent meta/ dir on flush)."""
-        self._ops.append(("write_record", meta))
+    def write_record(self, record: TaskRecord) -> None:
+        """Buffer a record write (creates the records/ dir on flush)."""
+        self._ops.append(WriteRecord(record))
 
     def create_folder(self, folder: Path, files: dict[str, str]) -> None:
         """Buffer working-folder creation with its initial files."""
-        self._ops.append(("mkdir", (folder, files)))
+        self._ops.append(CreateFolder(folder, files))
 
     def move_folder(self, src: Path, dst: Path) -> None:
         """Buffer a working-folder rename/move."""
-        self._ops.append(("move", (src, dst)))
+        self._ops.append(MoveFolder(src, dst))
 
     def delete_folder(self, folder: Path) -> None:
-        """Buffer a working-folder removal (including nested meta/ records)."""
-        self._ops.append(("rmtree", folder))
+        """Buffer a working-folder removal."""
+        self._ops.append(RemoveFolder(folder))
 
     def write_file(self, path: Path, content: str) -> None:
-        """Buffer a plain file write (tables, notes)."""
-        self._ops.append(("write_file", (path, content)))
+        """Buffer a plain file write (views, notes)."""
+        self._ops.append(WriteFile(path, content))
 
     def delete_file(self, path: Path) -> None:
         """Buffer a single-file removal (a record JSON)."""
-        self._ops.append(("unlink", path))
+        self._ops.append(DeleteFile(path))
 
     def flush(self) -> None:
-        """Apply all buffered ops in order: folders first, then records, then files.
-
-        Ordering guarantees: working-folder create/move/delete run before record
-        writes and table writes, so paths always exist when they are written.
-        """
-        for kind, payload in sorted(self._ops, key=lambda op: _ORDER[op[0]]):
-            self._apply(kind, payload)
+        """Apply all buffered ops in order: folders first, then records, then files."""
+        for op in sorted(self._ops, key=lambda o: _ORDER[type(o)]):
+            self._apply(op)
         self._ops = []
-
-    def _apply(self, kind: str, payload: object) -> None:
-        """Apply a single buffered op, narrowing the payload by kind."""
-        if kind == "mkdir":
-            folder, files = cast(tuple[Path, dict[str, str]], payload)
-            folder.mkdir(parents=True, exist_ok=False)
-            for name, content in files.items():
-                (folder / name).write_text(content)
-        elif kind == "move":
-            src, dst = cast(tuple[Path, Path], payload)
-            shutil.move(str(src), str(dst))
-        elif kind == "rmtree":
-            shutil.rmtree(cast(Path, payload))
-        elif kind == "write_record":
-            meta = cast(TaskMeta, payload)
-            path = self.record_path(meta.id)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(self._record_json(meta))
-        elif kind == "write_file":
-            path, content = cast(tuple[Path, str], payload)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
-        elif kind == "unlink":
-            cast(Path, payload).unlink()
 
     # --- private helpers ---
 
-    def _find(self, task_id: str) -> TaskMeta:
-        """Find a task by ID in the in-memory set. Raises KeyError."""
-        return self._metas[task_id]
+    def _apply(self, op: Op) -> None:
+        """Apply a single typed buffered op."""
+        if isinstance(op, CreateFolder):
+            op.folder.mkdir(parents=True, exist_ok=False)
+            for name, content in op.files.items():
+                (op.folder / name).write_text(content)
+        elif isinstance(op, MoveFolder):
+            shutil.move(str(op.src), str(op.dst))
+        elif isinstance(op, RemoveFolder):
+            shutil.rmtree(op.folder)
+        elif isinstance(op, WriteRecord):
+            path = self.record_path(op.record.id)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(self._record_json(op.record))
+        elif isinstance(op, WriteFile):
+            op.path.parent.mkdir(parents=True, exist_ok=True)
+            op.path.write_text(op.content)
+        else:
+            op.path.unlink()
 
     def _base_for(self, parent_id: str | None) -> Path:
-        """The directory that contains a task's working folder (or its meta/)."""
+        """The directory that contains a task's working folder (or its records)."""
         if parent_id is None:
             return self.root
-        parent = self._find(parent_id)
+        parent = self.get(parent_id)
         return self._base_for(parent.parent) / f"{parent.id}{FOLDER_SEP}{slugify(parent.name)}"
 
-    def _load_meta(self, path: Path) -> TaskMeta | None:
+    def _load_record(self, path: Path) -> TaskRecord | None:
         try:
             data = json.loads(path.read_text())
-            return TaskMeta(
+            return TaskRecord(
                 id=data["id"],
                 status=data["status"],
                 name=data["name"],
@@ -175,17 +210,24 @@ class TaskStore:
         except (json.JSONDecodeError, KeyError):
             return None
 
-    def _record_json(self, meta: TaskMeta) -> str:
+    def _record_json(self, record: TaskRecord) -> str:
         data = {
-            "id": meta.id,
-            "status": meta.status,
-            "name": meta.name,
-            "description": meta.description,
-            "type": meta.type,
-            "dependencies": meta.dependencies,
-            "parent": meta.parent,
+            "id": record.id,
+            "status": record.status,
+            "name": record.name,
+            "description": record.description,
+            "type": record.type,
+            "dependencies": record.dependencies,
+            "parent": record.parent,
         }
         return json.dumps(data, indent=2) + NEWLINE
 
 
-_ORDER: dict[str, int] = {"mkdir": 0, "move": 1, "rmtree": 2, "write_record": 3, "write_file": 4, "unlink": 5}
+_ORDER: dict[type[Op], int] = {
+    CreateFolder: 0,
+    MoveFolder: 1,
+    RemoveFolder: 2,
+    WriteRecord: 3,
+    WriteFile: 4,
+    DeleteFile: 5,
+}

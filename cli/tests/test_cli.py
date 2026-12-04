@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from laaw.cli import Cli
-from laaw.ledger import Ledger
+from laaw.ledger import TaskStore, add_task, plan_task
 
 
 class CliTests(unittest.TestCase):
@@ -88,9 +88,9 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
-            _seed_ledger = Ledger(target / ".laaw" / "tasks")
-            parent_id = _seed_ledger.create("Parent St", type="supertask").id
-            _seed_ledger.store.flush()
+            _seed_ledger = TaskStore(target / ".laaw" / "tasks")
+            parent_id = add_task(_seed_ledger, "Parent St", type="supertask").id
+            _seed_ledger.flush()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
@@ -108,10 +108,10 @@ class CliTests(unittest.TestCase):
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
             tasks = target / ".laaw" / "tasks"
-            ledger = Ledger(tasks)
-            parent_id = ledger.create("Parent St", type="supertask").id
-            ledger.plan(parent_id)
-            ledger.store.flush()
+            ledger = TaskStore(tasks)
+            parent_id = add_task(ledger, "Parent St", type="supertask").id
+            plan_task(ledger, parent_id)
+            ledger.flush()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
@@ -132,9 +132,9 @@ class CliTests(unittest.TestCase):
             target = Path(tmp)
             tasks = target / ".laaw" / "tasks"
             tasks.mkdir(parents=True)
-            _seed_ledger = Ledger(tasks)
-            task_id = _seed_ledger.create("Rendered Task").id
-            _seed_ledger.store.flush()
+            _seed_ledger = TaskStore(tasks)
+            task_id = add_task(_seed_ledger, "Rendered Task").id
+            _seed_ledger.flush()
             orig_cwd = Path.cwd()
             import os
             os.chdir(str(target))
@@ -160,9 +160,9 @@ class CliTaskStatusTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             tasks = self._setup(str(target))
-            _seed_ledger = Ledger(tasks)
-            task_id = _seed_ledger.create("Demo").id
-            _seed_ledger.store.flush()
+            _seed_ledger = TaskStore(tasks)
+            task_id = add_task(_seed_ledger, "Demo").id
+            _seed_ledger.flush()
             cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
@@ -193,9 +193,9 @@ class CliTaskStatusTests(unittest.TestCase):
             central = Path(tmp) / "central"
             central.mkdir()
             (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
-            _seed_ledger = Ledger(tasks)
-            task_id = _seed_ledger.create("Demo").id
-            _seed_ledger.store.flush()
+            _seed_ledger = TaskStore(tasks)
+            task_id = add_task(_seed_ledger, "Demo").id
+            _seed_ledger.flush()
             cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
@@ -213,7 +213,7 @@ class CliTaskStatusTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             tasks = self._setup(str(target))
-            task_id = Ledger(tasks).create("Demo").id
+            task_id = add_task(TaskStore(tasks), "Demo").id
             cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
@@ -231,9 +231,9 @@ class CliFailureIsolationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             tasks = self._setup(str(target))
-            seed = Ledger(tasks)
-            task_id = seed.create("Demo").id
-            seed.store.flush()
+            seed = TaskStore(tasks)
+            task_id = add_task(seed, "Demo").id
+            seed.flush()
             before = sorted(p.read_text() for p in tasks.rglob("*") if p.is_file())
             cli = Cli()
             orig_cwd = Path.cwd()

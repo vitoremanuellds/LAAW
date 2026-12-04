@@ -6,15 +6,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.paths import Paths
-from laaw.sync.skills import SkillsSync
+from laaw.paths import CheckoutRoot
+from laaw.sync.skills import sync_skills
 
 
 def run_sync(dest: Path, root: Path | None = None) -> None:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        paths = Paths(repo_root=root) if root else Paths()
-        SkillsSync(paths).sync(dest)
+        checkout = CheckoutRoot(repo_root=root) if root else CheckoutRoot(repo_root=Path(__file__).resolve().parents[2])
+        sync_skills(checkout.skills_dir, dest)
 
 
 class SkillsSyncTests(unittest.TestCase):

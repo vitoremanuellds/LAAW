@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.config import Config, ConfigError
+from laaw.config import Config, ConfigError, load_config
 from laaw.constants import CONFIG_FILE, DOT_LAAW_DIR
 
 
@@ -21,7 +21,7 @@ class ConfigTests(unittest.TestCase):
             target = Path(tmp)
             self._write_config(target, '{"central_repo": "/c/central", "project": "proj-a"}')
             # Act
-            config = Config(target)
+            config = load_config(target)
             # Assert
             self.assertEqual(config.central_repo, Path("/c/central"))
             self.assertEqual(config.project, "proj-a")
@@ -33,7 +33,7 @@ class ConfigTests(unittest.TestCase):
             target = Path(tmp)
             # Act
             with self.assertRaises(ConfigError) as ctx:
-                Config(target)
+                load_config(target)
             # Assert
             self.assertIn("config file not found", str(ctx.exception))
 
@@ -44,7 +44,7 @@ class ConfigTests(unittest.TestCase):
             self._write_config(target, "{not json")
             # Act
             with self.assertRaises(ConfigError) as ctx:
-                Config(target)
+                load_config(target)
             # Assert
             self.assertIn("invalid JSON", str(ctx.exception))
 
@@ -55,7 +55,7 @@ class ConfigTests(unittest.TestCase):
             self._write_config(target, '{"project": "proj-a"}')
             # Act
             with self.assertRaises(ConfigError) as ctx:
-                Config(target)
+                load_config(target)
             # Assert
             self.assertIn("central_repo", str(ctx.exception))
 
@@ -66,7 +66,7 @@ class ConfigTests(unittest.TestCase):
             self._write_config(target, "[1, 2, 3]")
             # Act
             with self.assertRaises(ConfigError) as ctx:
-                Config(target)
+                load_config(target)
             # Assert
             self.assertIn("invalid JSON", str(ctx.exception))
 
