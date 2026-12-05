@@ -52,6 +52,57 @@ def task_list(records: list[TaskRecord], parent_folder: str | None = None, inclu
     return heading + NEWLINE + NEWLINE + (NEWLINE + NEWLINE).join(blocks) + NEWLINE
 
 
+def task_tree(records: list[TaskRecord], focus_id: str | None = None) -> str:
+    """Return the stdout tree: nested markdown blocks, one per task.
+
+    Top-level blocks use `##` headings; descendants are the same block
+    indented two spaces under their parent with `###` headings. The Type
+    line appears only for supertask-type records; Description is omitted.
+
+    `focus_id` narrows the tree to that record and its descendants (the
+    focused record renders at top level); when omitted, the full forest
+    of top-level tasks renders.
+    """
+    by_parent: dict[str | None, list[TaskRecord]] = {}
+    for record in sorted(records, key=lambda r: r.id):
+        by_parent.setdefault(record.parent, []).append(record)
+    by_id = {record.id: record for record in records}
+
+    roots: list[TaskRecord]
+    if focus_id is None:
+        roots = by_parent.get(None, [])
+    else:
+        focused = by_id[focus_id]
+        roots = [focused]
+
+    def folder_path(record: TaskRecord) -> str:
+        names: list[str] = []
+        current: TaskRecord | None = record
+        while current is not None:
+            names.append(f"{current.id}{FOLDER_SEP}{slugify(current.name)}")
+            current = by_id.get(current.parent) if current.parent else None
+        return "/".join(reversed(names))
+
+    def block(record: TaskRecord, depth: int) -> str:
+        indent = "  " * depth
+        lines = [f"{indent}{'##' if depth == 0 else '###'} {record.id}{_TASK_SEP}{record.name}", ""]
+        lines.append(f"{indent}- **Status**: `{record.status}`")
+        if record.type == SUPERTASK_TYPE:
+            lines.append(f"{indent}- **Type**: `{record.type}`")
+        deps = COMMA_SPACE.join(f"`{d}`" for d in record.dependencies) if record.dependencies else "none"
+        lines.append(f"{indent}- **Dependencies**: {deps}")
+        lines.append(f"{indent}- **Folder**: `{folder_path(record)}`")
+        children = by_parent.get(record.id, [])
+        out = NEWLINE.join(lines)
+        if children:
+            sub_blocks = [block(child, depth + 1) for child in children]
+            out += NEWLINE + NEWLINE + NEWLINE.join(sub_blocks)
+        return out
+
+    blocks = [block(root, 0) for root in roots]
+    return NEWLINE.join(blocks)
+
+
 def render_views(store: TaskStore) -> None:
     """Buffer regeneration of _tasks.md and every planned supertask's _subtasks.md."""
     records = store.all_records()

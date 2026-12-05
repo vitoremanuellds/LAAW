@@ -8,7 +8,7 @@ from typing import override
 from pathlib import Path
 
 from laaw.constants import COMMA_SPACE, FOLDER_SEP, SUBTASKS_FILE, TASKS_INDEX_FILE
-from laaw.ledger import TaskStore, add_task, plan_task, render_views, task_entry, task_list
+from laaw.ledger import TaskStore, add_task, plan_task, render_views, task_entry, task_list, task_tree
 from laaw.ledger.records import TaskRecord
 
 
@@ -86,6 +86,48 @@ class TaskListTests(unittest.TestCase):
         second_pos = result.find("## 25-01-15-1431")
         self.assertGreaterEqual(first_pos, 0)
         self.assertLess(first_pos, second_pos)
+
+
+class TaskTreeTests(unittest.TestCase):
+    """Stdout tree builder."""
+
+    def test_given_no_tasks_when_tree_then_returns_empty(self) -> None:
+        self.assertEqual(task_tree([]), "")
+
+    def test_given_top_tasks_when_tree_then_sorted_without_description(self) -> None:
+        records = [_make_record(id="25-01-15-1431", name="Second"), _make_record(id="25-01-15-1430", name="First")]
+        result = task_tree(records)
+        self.assertLess(result.find("## 25-01-15-1430"), result.find("## 25-01-15-1431"))
+        self.assertNotIn("Description", result)
+
+    def test_given_subtask_when_tree_then_indented_under_parent(self) -> None:
+        parent = _make_record(id="25-01-15-1430", name="Parent", type="supertask")
+        child = _make_record(id="25-01-15-1431", name="Child", parent=parent.id)
+        result = task_tree([child, parent])
+        self.assertIn("## 25-01-15-1430 · Parent", result)
+        self.assertIn("- **Type**: `supertask`", result)
+        self.assertIn("  ### 25-01-15-1431 · Child", result)
+        self.assertIn(f"  - **Folder**: `25-01-15-1430{FOLDER_SEP}parent/25-01-15-1431{FOLDER_SEP}child`", result)
+        self.assertNotIn("- **Type**: `simple`", result)
+
+    def test_given_focus_when_tree_then_only_subtree_at_top_level(self) -> None:
+        parent = _make_record(id="25-01-15-1430", name="Parent", type="supertask")
+        other = _make_record(id="25-01-15-1429", name="Other")
+        child = _make_record(id="25-01-15-1431", name="Child", parent=parent.id)
+        result = task_tree([parent, other, child], focus_id=parent.id)
+        self.assertIn("## 25-01-15-1430 · Parent", result)
+        self.assertIn("  ### 25-01-15-1431 · Child", result)
+        self.assertNotIn("Other", result)
+
+    def test_given_nested_when_tree_then_folder_paths_are_full(self) -> None:
+        grandchild = _make_record(id="25-01-15-1432", name="Grand", parent="25-01-15-1431")
+        child = _make_record(id="25-01-15-1431", name="Child", parent="25-01-15-1430")
+        parent = _make_record(id="25-01-15-1430", name="Parent", type="supertask")
+        result = task_tree([grandchild, child, parent])
+        self.assertIn(
+            f"    - **Folder**: `25-01-15-1430{FOLDER_SEP}parent/25-01-15-1431{FOLDER_SEP}child/25-01-15-1432{FOLDER_SEP}grand`",
+            result,
+        )
 
 
 class RenderViewsTests(unittest.TestCase):

@@ -11,7 +11,7 @@ from .operations import (
     set_status,
 )
 from .records import TaskRecord, make_id, slugify
-from .render import render_views, task_entry, task_list
+from .render import render_views, task_entry, task_list, task_tree
 from .storage import (
     CreateFolder,
     DeleteFile,
@@ -44,4 +44,5 @@ __all__ = [
     "slugify",
     "task_entry",
     "task_list",
+    "task_tree",
 ]

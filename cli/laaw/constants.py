@@ -65,6 +65,7 @@ TASK_EDIT_HELP = "edit an existing task"
 TASK_DELETE_HELP = "delete a cancelled task"
 COMMAND_TASKS = "tasks"
 TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta/ records"
+TASKS_LIST_HELP = "print the task tree to stdout (narrowed to <id> and its subtree when given)"
 
 # Task argument names.
 ARG_ID = "id"

@@ -8,9 +8,12 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..config import ConfigError, load_config
 from ..constants import (
+    AUTO_PUSH_SKIPPED_MSG,
     CENTRAL_MISSING_MSG,
     CENTRAL_TASKS_MISSING_MSG,
+    CONFIG_FILE,
     DOT_LAAW_DIR,
     ERROR_PREFIX,
     GIT_COMMIT_MSG,
@@ -97,6 +100,23 @@ def _is_git_repo(central_repo: Path) -> bool:
         text=True,
     )
     return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+def auto_push(base: Path) -> None:
+    """Push the ledger to the central repo after a status change.
+
+    Prints a skip note when no .laaw/config.json points at a central repo.
+    """
+    config_path = base / DOT_LAAW_DIR / CONFIG_FILE
+    if not config_path.is_file():
+        print(AUTO_PUSH_SKIPPED_MSG.format(path=str(config_path)))
+        return
+    try:
+        config = load_config(base)
+    except ConfigError as e:
+        _fail(str(e))
+        raise AssertionError("unreachable")
+    push_tasks(config.central_repo, config.project, base)
 
 
 def _fail(message: str) -> None:

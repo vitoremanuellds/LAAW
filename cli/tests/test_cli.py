@@ -8,36 +8,33 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.cli import Cli
+from laaw.cli import run
 from laaw.ledger import TaskStore, add_task, plan_task
 
 
 class CliTests(unittest.TestCase):
     def test_given_help_flag_when_run_then_exits_zero(self) -> None:
         # Arrange
-        cli = Cli()
         # Act
         with self.assertRaises(SystemExit) as ctx:
-            cli.run(["--help"])
+            run(["--help"])
         # Assert
         self.assertEqual(ctx.exception.code, 0)
 
     def test_given_unknown_command_when_run_then_exits_two(self) -> None:
         # Arrange
-        cli = Cli()
         # Act
         with self.assertRaises(SystemExit) as ctx:
-            cli.run(["bogus"])
+            run(["bogus"])
         # Assert
         self.assertEqual(ctx.exception.code, 2)
 
     def test_given_sync_workflow_when_run_then_dispatches_to_workflow_sync(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             # Act
-            cli.run(["sync", "workflow", str(target)])
+            run(["sync", "workflow", str(target)])
             # Assert
             base = target / ".laaw"
             self.assertTrue((base / "workflow" / "workflow.md").is_file())
@@ -46,18 +43,16 @@ class CliTests(unittest.TestCase):
 
     def test_given_sync_skills_when_run_then_dispatches_to_skills_sync(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "skills"
             # Act
-            cli.run(["sync", "skills", str(dest)])
+            run(["sync", "skills", str(dest)])
             # Assert
             self.assertTrue((dest / "plan-task" / "SKILL.md").is_file())
             self.assertTrue((dest / "gather-context" / "SKILL.md").is_file())
 
     def test_given_task_add_when_run_then_creates_record_only_and_prints_row(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
@@ -68,7 +63,7 @@ class CliTests(unittest.TestCase):
                 # Act
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    cli.run(["task", "add", "Dispatch Task"])
+                    run(["task", "add", "Dispatch Task"])
                 captured = out.getvalue()
                 # Assert
                 tasks = target / ".laaw" / "tasks"
@@ -84,7 +79,6 @@ class CliTests(unittest.TestCase):
 
     def test_given_task_add_under_unplanned_parent_when_run_then_exits_with_planned_error(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
@@ -96,14 +90,13 @@ class CliTests(unittest.TestCase):
             try:
                 # Act & Assert
                 with self.assertRaises(SystemExit) as ctx:
-                    cli.run(["task", "add", "Sub Task", "--parent", parent_id])
+                    run(["task", "add", "Sub Task", "--parent", parent_id])
                 self.assertIn(f"parent must be planned before adding subtasks: {parent_id}", str(ctx.exception))
             finally:
                 os.chdir(str(orig_cwd))
 
     def test_given_task_add_subtask_of_planned_supertask_when_run_then_record_in_flat_records(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
@@ -116,7 +109,7 @@ class CliTests(unittest.TestCase):
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["task", "add", "Sub Task", "--parent", parent_id])
+                run(["task", "add", "Sub Task", "--parent", parent_id])
                 # Assert
                 records = list((tasks / "records").glob("*.json"))
                 sub_records = [r for r in records if json.loads(r.read_text())["parent"] == parent_id]
@@ -127,7 +120,6 @@ class CliTests(unittest.TestCase):
 
     def test_given_tasks_render_when_run_then_renders_tables_from_records(self) -> None:
         # Arrange
-        cli = Cli()
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             tasks = target / ".laaw" / "tasks"
@@ -140,13 +132,83 @@ class CliTests(unittest.TestCase):
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["tasks", "render"])
+                run(["tasks", "render"])
                 # Assert
                 table = (tasks / "_tasks.md").read_text()
                 self.assertIn(task_id, table)
                 self.assertIn("Rendered Task", table)
             finally:
                 os.chdir(str(orig_cwd))
+
+
+class CliTasksListTests(unittest.TestCase):
+    """`laaw tasks list [id]` — read-only stdout tree."""
+
+    def _run_in(self, cwd: Path, argv: list[str]) -> str:
+        orig_cwd = Path.cwd()
+        os.chdir(str(cwd))
+        try:
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                run(argv)
+            return buffer.getvalue()
+        finally:
+            os.chdir(str(orig_cwd))
+
+    def test_given_empty_ledger_when_list_then_prints_nothing(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / ".laaw" / "tasks"
+            tasks.mkdir(parents=True)
+            # Act
+            output = self._run_in(Path(tmp), ["tasks", "list"])
+        # Assert
+        self.assertEqual(output, "")
+
+    def test_given_supertask_with_subtask_when_list_then_indented_tree(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / ".laaw" / "tasks"
+            tasks.mkdir(parents=True)
+            store = TaskStore(tasks)
+            parent = add_task(store, "Parent", type="supertask")
+            plan_task(store, parent.id)
+            store.flush()
+            child = add_task(store, "Child", parent=parent.id)
+            store.flush()
+            # Act
+            output = self._run_in(Path(tmp), ["tasks", "list"])
+        # Assert
+        self.assertIn(f"## {parent.id} · Parent", output)
+        self.assertIn(f"  ### {child.id} · Child", output)
+        self.assertIn("- **Type**: `supertask`", output)
+
+    def test_given_id_when_list_then_narrows_to_subtree(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / ".laaw" / "tasks"
+            tasks.mkdir(parents=True)
+            store = TaskStore(tasks)
+            parent = add_task(store, "Parent", type="supertask")
+            plan_task(store, parent.id)
+            store.flush()
+            child = add_task(store, "Child", parent=parent.id)
+            store.flush()
+            # Act
+            output = self._run_in(Path(tmp), ["tasks", "list", child.id])
+        # Assert
+        self.assertIn(f"## {child.id} · Child", output)
+        self.assertNotIn("Parent", output)
+
+    def test_given_unknown_id_when_list_then_exits_with_error(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / ".laaw" / "tasks"
+            tasks.mkdir(parents=True)
+            # Act / Assert
+            with self.assertRaises(SystemExit) as ctx:
+                self._run_in(Path(tmp), ["tasks", "list", "NOPE"])
+        self.assertEqual(ctx.exception.code, "error: task not found: NOPE")
 
 
 class CliTaskStatusTests(unittest.TestCase):
@@ -163,14 +225,13 @@ class CliTaskStatusTests(unittest.TestCase):
             _seed_ledger = TaskStore(tasks)
             task_id = add_task(_seed_ledger, "Demo").id
             _seed_ledger.flush()
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
-                    cli.run(["task", "status", task_id, "planning"])
+                    run(["task", "status", task_id, "planning"])
                 captured = out.getvalue()
                 # Assert
                 records = list((tasks / "records").glob("*.json"))
@@ -196,12 +257,11 @@ class CliTaskStatusTests(unittest.TestCase):
             _seed_ledger = TaskStore(tasks)
             task_id = add_task(_seed_ledger, "Demo").id
             _seed_ledger.flush()
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["task", "status", task_id, "planning"])
+                run(["task", "status", task_id, "planning"])
                 # Assert
                 self.assertTrue((central / "proj" / "tasks").is_dir())
                 self.assertTrue(any((central / "proj" / "tasks").iterdir()))
@@ -214,13 +274,12 @@ class CliTaskStatusTests(unittest.TestCase):
             target = Path(tmp)
             tasks = self._setup(str(target))
             task_id = add_task(TaskStore(tasks), "Demo").id
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act & Assert
                 with self.assertRaises(SystemExit):
-                    cli.run(["task", "status", task_id, "bogus"])
+                    run(["task", "status", task_id, "bogus"])
             finally:
                 os.chdir(str(orig_cwd))
 
@@ -235,13 +294,12 @@ class CliFailureIsolationTests(unittest.TestCase):
             task_id = add_task(seed, "Demo").id
             seed.flush()
             before = sorted(p.read_text() for p in tasks.rglob("*") if p.is_file())
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act & Assert: the command exits with an error
                 with self.assertRaises(SystemExit):
-                    cli.run(["task", "status", task_id, "bogus"])
+                    run(["task", "status", task_id, "bogus"])
                 # Assert: nothing on disk changed (no flush after a failed command)
                 after = sorted(p.read_text() for p in tasks.rglob("*") if p.is_file())
                 self.assertEqual(before, after)
@@ -260,13 +318,12 @@ class CliSyncTasksTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             (target / ".laaw" / "tasks").mkdir(parents=True)
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act & Assert
                 with self.assertRaises(SystemExit):
-                    cli.run(["sync", "tasks", "push"])
+                    run(["sync", "tasks", "push"])
             finally:
                 os.chdir(str(orig_cwd))
 
@@ -278,12 +335,11 @@ class CliSyncTasksTests(unittest.TestCase):
             central = Path(tmp) / "central"
             central.mkdir()
             (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["sync", "tasks", "push"])
+                run(["sync", "tasks", "push"])
                 # Assert
                 self.assertTrue((central / "proj" / "tasks").is_dir())
             finally:
@@ -299,12 +355,11 @@ class CliSyncTasksTests(unittest.TestCase):
             (central / "proj" / "tasks").mkdir(parents=True)
             (central / "proj" / "tasks" / "_tasks.md").write_text("# Task table\n")
             (target / ".laaw" / "config.json").write_text(json.dumps({"central_repo": str(central), "project": "proj"}))
-            cli = Cli()
             orig_cwd = Path.cwd()
             os.chdir(str(target))
             try:
                 # Act
-                cli.run(["sync", "tasks", "pull"])
+                run(["sync", "tasks", "pull"])
                 # Assert
                 self.assertEqual((local_tasks / "_tasks.md").read_text(), "# Task table\n")
             finally:
