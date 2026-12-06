@@ -28,8 +28,8 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
    - Supertask: write `task.md` with the subtask overview, then `laaw task status <id> planning`. Register each planned subtask with `laaw task add <name> --parent <id>` — registration only: folder + `meta.json` with status `not-planned`, no plan file (each subtask's plan is written only when the user asks to plan it). Do NOT create `staged.md` — it is created on first subtask propagation.
    - Subtask (one the user explicitly asked to plan): register it first if not yet registered (step 4 with `--parent`), write `task.md` into the nested folder, then `laaw task status <id> planning`. Additionally set the owning supertask to `in-progress` (`laaw task status <supertask-id> in-progress`) if it is not already — that is the only touch on the supertask allowed when planning a subtask.
    - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (the CLI assigns each ID), and confirm with the user before creating more than one plan folder.
-   - A `task.md` that outgrows 1000 words and must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md` (see the Splitting rule).
-7. The written `task.md` follows the template read in step 5: it is the direct door to context — whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan under 1000 words; a plan that must stay and outgrows 1000 words is split into `task_{name}.md` attachment files linked from `task.md` (see the Splitting rule).
+   - A `task.md` that must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md`, when the agent judges it would help (the user decides) (see the Splitting rule).
+7. The written `task.md` follows the template read in step 5: it is the direct door to context — whoever implements this task reads the Context-section files first, before touching the codebase. Keep the plan small; report its word count at the end; a plan that must stay and grows large is split into `task_{name}.md` attachment files linked from `task.md` when the agent judges it helps (the user decides) (see the Splitting rule).
    - `notes.md` is required and starts empty.
 
 ## Simple vs supertask
@@ -63,7 +63,7 @@ A task is sized to fit one 64k session — plan + implementation + propagation �
 
 | Stage | What it covers | Estimate |
 |---|---|---|
-| **1. Plan** | Read context index + relevant context files; read the codebase files the plan needs; write `task.md` (≤1000 words); iterate with the user until approved (~2–3 revision rounds) | **8–15k** |
+| **1. Plan** | Read context index + relevant context files; read the codebase files the plan needs; write `task.md` (keep small; split per Splitting if the agent judges it helps); iterate with the user until approved (~2–3 revision rounds) | **8–15k** |
 | **2. Implement** | Re-read `task.md` + linked context (≈2–3k); read files to be edited in full (~5× changed lines); make the edits (~1–2× changed lines); run validations + diagnose + fix, ~2 rounds | **20–35k** |
 | **3. Propagate** | Gather what the implementation created; read the target context files; write/update context files + index; present to user for approval (1 round) | **5–10k** |
 | **Gate buffer** | The three human-approval conversations (plan gate, impl gate, context gate) + slack for unexpected re-reads | **5–8k** |
@@ -76,7 +76,7 @@ The stages can be run in separate sessions if needed (e.g. plan in one session, 
 
 ## Rules
 
-- Keep `task.md` under 1000 words. A file that must stay and outgrows 1000 words is split into `task_{name}.md` attachments linked from `task.md`. (Plan-file size alone does not determine simple vs supertask — see the classification questions above.)
+- Keep `task.md` small and report its word count at the end. A file that must stay and grows large is split into `task_{name}.md` attachments linked from `task.md` when the agent judges it helps (the user decides). (Plan-file size alone does not determine simple vs supertask — see the classification questions above.)
 - Subtask folders are only created when the user explicitly asks to plan that subtask — never on your own initiative.
 - Context before codebase: read `.laaw/context/_index.md` first, then only the files that look relevant to the task's scope, and only then read codebase files.
 - Present the plan to the user. Iterate with the user until the plan is approved. Do not start implementing.

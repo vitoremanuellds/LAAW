@@ -31,7 +31,7 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
      - If the task made a context file obsolete → mark its Status as not valid (or rewrite it to reflect the new reality).
    - **Supertask final propagation** (when all subtasks are done): take the content of the supertask's `staged.md` and distribute it into the context files as above.
 
-5. Respect the 1000-word limit for `.laaw/` files: if a context file grows past 1000 words, split it into smaller files and keep the entry point linking one-way to the children. `_index.md` overflows into numbered `_index_{N}.md` files; `staged.md` overflows into `staged_{name}.md` files with descriptive names.
+5. Keep `.laaw/` files small: when the agent judges a context file has grown large enough that splitting would help, propose the split (the user decides) and keep the entry point linking one-way to the children. Report the word count of every file written or edited. `_index.md` overflows into numbered `_index_{N}.md` files; `staged.md` overflows into `staged_{name}.md` files with descriptive names.
 
 6. Keep context agnostic to tasks: never mention task IDs, task names, or task files inside `.laaw/context/` files (including the index). If a context file already contains such references, drop them while you are there.
 

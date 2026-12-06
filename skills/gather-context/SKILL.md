@@ -26,7 +26,7 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
    - Update `.laaw/context/_index.md` for any new or changed context files (the `Description` column mirrors each file's Resume `Covers` line).
    - **Mark the batch's files as read in `.laaw/.queue.md`** (e.g. prefix each line with `[x]`, or move them to a `## Read` section at the bottom of the file) so a resumed session knows where to pick up.
    - Repeat until the queue is exhausted.
-   Follow the context rules: descriptive names, no IDs, task-agnostic, current state only; split any context file that would pass 1000 words.
+   Follow the context rules: descriptive names, no IDs, task-agnostic, current state only; keep files small — split when the agent judges it helps (the user decides) and report the word count of each file written.
 6. When the queue is exhausted, do a **final pass**: re-read all the provisional context files written during the batches and reconcile them (resolve contradictions, merge overlapping sections, ensure consistency, and keep every file's `## Resume` block accurate to its final content). Then delete `.laaw/.queue.md` and present the updated `.laaw/context/_index.md` (the map of context files) and a short summary of what was created or updated. Point the user to the individual context files for detail. The user approves the context; only after approval is it complete.
 
 ## Rules
