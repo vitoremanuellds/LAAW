@@ -1,6 +1,6 @@
 ---
 name: plan-task
-description: Use when the user asks to plan or create a task, or to plan a subtask of an existing supertask. Registers the task in the right table and creates its plan folder (task.md and notes.md). For new tasks, decides whether the task is simple or a supertask.
+description: Use when the user asks to plan or create a task, or to plan a subtask of an existing supertask. Registers the task in the ledger and creates its plan folder (task.md and notes.md). For new tasks, decides whether the task is simple or a supertask.
 ---
 
 # Plan Task
@@ -18,14 +18,14 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 3. Decide what kind of planning this is:
    - **Subtask** — the user asks to plan a subtask of an existing supertask. Work inside the supertask's folder; do not create a new top-level task.
    - **New simple task / new supertask** — classify using the Simple vs supertask criteria below.
-4. Register the task with the CLI — no ID computation: `laaw task add` assigns the ID (a creation timestamp in the form `LLLL-NNNNN`: 4 letters = days since epoch in base26 over A-Z, 5 digits = seconds of day):
-   - New task: `laaw task add <name> [--description <text>] [--type supertask] [--deps <comma-separated IDs>]`. Creates the folder `{id}_{slug}/` with `meta.json` (status `not-planned`), an empty `notes.md`, and — for a supertask — a stub `_subtasks.md`.
-   - Subtask: `laaw task add <name> --parent <supertask-id>` — the folder nests inside the parent's, and the parent's generated `_subtasks.md` lists it.
+4. Register the task with the CLI — no ID computation: `laaw task add` assigns the ID (a creation timestamp `YY-MM-DD-HHMM`: year, month, day, hour, minute — local time; on collision the CLI advances one minute):
+   - New task: `laaw task add <name> [--description <text>] [--type supertask] [--deps <comma-separated IDs>]`. Registration writes only the record (`.laaw/tasks/records/<id>.json`, status `not-planned`) — no working folder yet; planning creates it.
+   - Subtask: `laaw task add <name> --parent <supertask-id>` — sets the record's `parent` field; its working folder nests inside the parent's when planned, and the parent's generated `_subtasks.md` lists it.
    - Description ≤ 180 chars; the CLI rejects unknown dependency IDs.
 5. Before writing any plan, read the template: open `task-template.md` (same folder as this skill) and follow it — fixed section order (Title → Sizing), per-section jobs, style rules, and kind markers. Do not write `task.md` until you have read it.
 6. Write the plan file and set the status:
    - Simple task: write `task.md` into the task folder (the template, step 5 above), then `laaw task status <id> planning`.
-   - Supertask: write `task.md` with the subtask overview, then `laaw task status <id> planning`. Register each planned subtask with `laaw task add <name> --parent <id>` — registration only: folder + `meta.json` with status `not-planned`, no plan file (each subtask's plan is written only when the user asks to plan it). Do NOT create `staged.md` — it is created on first subtask propagation.
+   - Supertask: write `task.md` with the subtask overview, then `laaw task status <id> planning`. Register each planned subtask with `laaw task add <name> --parent <id>` — registration only: a `records/<id>.json` with status `not-planned`, no folder and no plan file (each subtask's plan is written only when the user asks to plan it). Do NOT create `staged.md` — it is created on first subtask propagation.
    - Subtask (one the user explicitly asked to plan): register it first if not yet registered (step 4 with `--parent`), write `task.md` into the nested folder, then `laaw task status <id> planning`. Additionally set the owning supertask to `in-progress` (`laaw task status <supertask-id> in-progress`) if it is not already — that is the only touch on the supertask allowed when planning a subtask.
    - If the user asks to plan several subtasks at once, run this single-subtask procedure for each in order (the CLI assigns each ID), and confirm with the user before creating more than one plan folder.
    - A `task.md` that must stay (a supertask's plan, a subtask plan, or a simple plan whose split proposal was rejected) is split into `task_{name}.md` attachment files with descriptive names, linked from `task.md`, when the agent judges it would help (the user decides) (see the Splitting rule).

@@ -26,39 +26,45 @@ All agent-generated files live in `.laaw/`:
 │   ├── _index.md           # context index
 │   └── {name}.md           # context files, descriptive names
 └── tasks/                  # task ledger (git-ignored; synced to the central repo)
-    ├── _tasks.md           # generated task table (top-level tasks) — never hand-edit
-    ├── meta/               # top-level records: one <id>.json per top-level task
-    └── {id}_{slug}/        # working folder (created at planning, not registration)
-        ├── meta/           # subtask records: one <id>.json per subtask of this parent
+    ├── _tasks.md           # generated view (top-level tasks) — never hand-edit
+    ├── records/            # one <id>.json per task — top-level and subtask, flat
+    └── {id}__{slug}/       # working folder (created at planning, not registration)
         ├── task.md         # task plan
         ├── task_{name}.md # plan attachments (one per split piece)
         ├── notes.md        # tagged notes (deviations, gotchas, decisions, api,
         │                     # conventions, progression, context-updates); required, initially empty
         ├── notes_{N}.md    # notes overflow
-        ├── _subtasks.md  # supertasks only: generated subtask table — never hand-edit
+        ├── _subtasks.md  # supertasks only: generated subtask view — never hand-edit
         ├── staged.md       # supertasks only: staging for subtask context
         ├── staged_{name}.md # staged overflow
-        └── {id}_{slug}/   # subtask working folder (nested inside the parent's), same file set
+        └── {id}__{slug}/  # subtask working folder (nested inside the parent's), same file set
 ```
 
 ## Task ledger (`.laaw/tasks/`)
 
-The ledger is a nested `meta/` folder of one `<id>.json` record per task: `id`, `status`, `name`, `description`, `type`, `dependencies`. Top-level records live in `.laaw/tasks/meta/`; subtask records live in their parent's `{id}_{slug}/meta/` (mirroring the hierarchy). The markdown tables are **generated views** of the ledger — `_tasks.md` at the top level (top-level tasks) and `_subtasks.md` inside each supertask's folder (its subtasks). They are never hand-edited; the CLI regenerates them from the records:
+The ledger is a flat `.laaw/tasks/records/` folder of one `<id>.json` record per task: `id`, `status`, `name`, `description`, `type`, `parent`, `dependencies`. Every record — top-level and subtask alike — lives in that one flat folder; a record's parent is read from its `parent` field, never inferred from the folder layout. The markdown files are **generated views** of the ledger — `_tasks.md` at the top level (top-level tasks) and `_subtasks.md` inside each supertask's folder (its subtasks). They are never hand-edited; the CLI regenerates them from the records in a heading-per-task format:
 
-| ID | Status | Name | Description | Type | Dependencies |
-|---|---|---|---|---|---|
-| 3kqA1fX2 | done | Add login | Adds a login endpoint… | simple | — |
-| 4mN8bY7c | in-progress | Add auth | Full authentication module… | supertask | — |
+```
+# Tasks
 
-- IDs are creation timestamps in the form `LLLL-NNNNN`: 4 letters (days since 1970-01-01 in base26 over A-Z, valid until ~2153) + 5 digits (seconds of day, zero-padded). Lexicographic = chronological. `laaw task add` assigns the ID — no computing or scanning.
-- **Register vs plan.** Registering a task (`laaw task add`) writes only the `<id>.json` record — no working folder. Planning creates the `{id}_{slug}/` working folder + `notes.md` (and `_subtasks.md` for a supertask). The slug is the task name lowercased with non-alphanumerics as hyphens.
-- Subtasks are registered under their parent (`laaw task add … --parent <id>`) and land in the parent's `meta/` folder; they require the parent to be planned first (its working folder must exist).
+## 26-12-06-1210 · Add login
+
+- **Status**: `done`
+- **Type**: `simple`
+- **Dependencies**: none
+- **Description**: Adds a login endpoint.
+- **Folder**: `26-12-06-1210__add-login`
+```
+
+- IDs are creation timestamps in the form `YY-MM-DD-HHMM` (year, month, day, hour, minute — local time, truncated to the minute). On collision the CLI advances one minute, carrying into hour/day/month/year. Lexicographic = chronological. `laaw task add` assigns the ID — no computing or scanning.
+- **Register vs plan.** Registering a task (`laaw task add`) writes only the `<id>.json` record into `records/` — no working folder. Planning creates the `{id}__{slug}/` working folder + `notes.md` (and `_subtasks.md` for a supertask). The slug is the task name lowercased with non-alphanumerics as hyphens.
+- Subtasks are registered under their parent (`laaw task add … --parent <id>`), which sets their `parent` field; their record still lands in the flat `records/` folder. They require the parent to be planned first (its working folder must exist).
 - Description ≤ 180 characters. Type is `simple` or `supertask`.
-- Rebuild the tables from the ledger: `laaw tasks render`.
+- Rebuild the views from the ledger: `laaw tasks render`. Print the task tree to stdout (no file writes): `laaw tasks list [id]`.
 
 ### Statuses
 
-Every task — simple task, supertask, or subtask — has a status, held in its `<id>.json` record. Status changes go through `laaw task status <id> <status>` — it regenerates the tables and auto-pushes to the central repo when `.laaw/config.json` exists (prints a skip note when it does not):
+Every task — simple task, supertask, or subtask — has a status, held in its `<id>.json` record in `records/`. Status changes go through `laaw task status <id> <status>` — it regenerates the views and auto-pushes to the central repo when `.laaw/config.json` exists (prints a skip note when it does not):
 
 | Status | Meaning |
 |---|---|
@@ -73,17 +79,17 @@ A dependency is satisfied only when its status is `done`.
 
 ## Task folder files
 
-Every task — simple task, supertask, or subtask — has a `<id>.json` record in its parent's `meta/` (top-level tasks in `.laaw/tasks/meta/`, subtasks in their parent's `{id}_{slug}/meta/`): `id`, `status`, `name`, `description`, `type`, `dependencies`. The working folder is created at planning, not registration:
+Every task — simple task, supertask, or subtask — has a `<id>.json` record in the flat `.laaw/tasks/records/` folder: `id`, `status`, `name`, `description`, `type`, `parent`, `dependencies`. The working folder is created at planning, not registration:
 
 | File | When | Content |
 |---|---|---|
-| `meta/<id>.json` | always (registration) | the ledger record: `id`, `status`, `name`, `description`, `type`, `dependencies` |
-| `{id}_{slug}/` folder | at planning | the working folder, created by the plan step |
+| `records/<id>.json` | always (registration) | the ledger record: `id`, `status`, `name`, `description`, `type`, `parent`, `dependencies` |
+| `{id}__{slug}/` folder | at planning | the working folder, created by the plan step |
 | `task.md` | in the working folder | the plan: Title, Description, Context, In scope / Out of scope, Steps, Validations; for supertasks it also links `_subtasks.md`, `notes.md`, and (once created) `staged.md` |
 | `task_{name}.md` | when the agent judges `task.md` would benefit from splitting (user decides) | plan attachments, one per split piece, linked from `task.md` |
 | `notes.md` | in the working folder | tagged notes: deviations, gotchas, decisions, api, conventions, progression, context-updates; required, initially empty |
 | `notes_{N}.md` | when `notes.md` overflows | notes overflow, numbered |
-| `_subtasks.md` | supertasks only | the generated subtask table, like `_tasks.md` but for its subtasks; created at planning and kept current by the CLI |
+| `_subtasks.md` | supertasks only | the generated subtask view, like `_tasks.md` but for its subtasks; created at planning and kept current by the CLI |
 | `staged.md` | supertasks, created on first subtask propagation | staging area for subtask context, appended to during propagation |
 | `staged_{name}.md` | when `staged.md` overflows | staged overflow, descriptive names |
 
@@ -140,12 +146,12 @@ Keeping context current is part of propagation: files a task changed are updated
 ## Rules
 
 - **Dependencies gate implementation.** Never implement a task whose dependencies are not `done`. If asked, refuse and name the unsatisfied dependencies.
-- **Registration ≠ planning.** Registering a task = `laaw task add` (the `<id>.json` record only — no working folder). Planning = creating the `{id}_{slug}/` working folder + `notes.md`, then writing the task's `task.md` plan file. For simple tasks and supertasks, do both in one swoop (and register a supertask's planned subtasks alongside it, via `--parent`). For subtasks, never in one swoop: their plan file is written only when the user explicitly asks to plan that subtask, and `staged.md` is never created ahead of time.
+- **Registration ≠ planning.** Registering a task = `laaw task add` (the `<id>.json` record only — no working folder). Planning = creating the `{id}__{slug}/` working folder + `notes.md`, then writing the task's `task.md` plan file. For simple tasks and supertasks, do both in one swoop (and register a supertask's planned subtasks alongside it, via `--parent`). For subtasks, never in one swoop: their plan file is written only when the user explicitly asks to plan that subtask, and `staged.md` is never created ahead of time.
 - **Approved plans are immutable.** After a plan is approved, the only mutable files in the task folder are `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI). `staged.md` is the staging file and is appended to during propagation. If a plan turns out to be unimplementable, the agent stops, notifies the user, and the user must re-plan the whole task with the agent (the status goes back to `planning` — `laaw task status <id> planning`). When the re-planned task is approved again, the agent reports its dependent tasks so the user can check the new plan still satisfies them.
-- **Ledger edits go through the CLI.** The ledger (the `<id>.json` records in `meta/`) is edited only via `laaw task add|edit|delete|status`; never hand-edit the records or the generated tables. Re-pointing a dependency is a ledger edit (`laaw task edit <id> --add-dep <new> --remove-dep <old>`).
+- **Ledger edits go through the CLI.** The ledger (the `<id>.json` records in `records/`) is edited only via `laaw task add|edit|delete|status`; never hand-edit the records or the generated views. Re-pointing a dependency is a ledger edit (`laaw task edit <id> --add-dep <new> --remove-dep <old>`).
 - **Cancellation never unblocks.** A cancelled dependency can never become `done`, so its dependents are blocked forever unless the user acts on them. The agent never cascades cancellation: it reports the dependent tasks and the user decides for each (cancel it too, re-plan it without the dependency, or replace it with a new task).
 - **Git.** `laaw setup` (and `laaw sync workflow`) add `.laaw/tasks/` and `.laaw/workflow/` to the project's `.gitignore`. Only `.laaw/context/` is committed. The task ledger is shared across machines through the central-repo sync (`laaw sync tasks push|pull`); the `.laaw/config.json` pointer is the only pointer to the central repo, and the ledger is never shared by `git push` — the CLI never runs `git push` itself.
-- **Splitting.** No hard word limit: when the agent judges a `.laaw/` file has grown large enough that splitting would help, it proposes the split and reports the word count; the user has the final say (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece. The generated tables are rebuilt whole by the CLI, so they never overflow.
+- **Splitting.** No hard word limit: when the agent judges a `.laaw/` file has grown large enough that splitting would help, it proposes the split and reports the word count; the user has the final say (except `workflow/workflow.md`, which is always read in full); the entry point links one-way to the children. Split pieces are named per the layout above: `task_{name}.md` and `staged_{name}.md` have descriptive names; `notes_{N}.md` is numbered. One file per split piece. The generated views are rebuilt whole by the CLI, so they never overflow.
 - **Simple vs supertask.** Classification is about complexity, not plan-file size. The agent works through the classification questions in `plan-task` (6 yes/no questions) to *recommend* a type; the user always has the final say and may override it (recording why). A Yes on questions 1–3 (2+ modules, design decisions that can't be listed up front, or steps that can't each pass validation on their own) is a hard signal for a supertask. A Yes only on questions 4–6 (public API/persistence/security/wire format, >200 lines / >5 files / >5 decisions, or >1 fix round) is a soft signal — present the reasoning and let the user decide at the plan gate. Plan-file size alone does not determine the type: a file that legitimately stays and grows large (a supertask's `task.md`, subtask folders, `staged.md`, or a simple plan whose split proposal was rejected) is split per **Splitting** only when the agent judges it helps and the user agrees.
 - **Sizing.** A task is sized to fit one 64k session — plan + implementation + propagation — and one honest review. The three stages can be run in separate sessions if needed (e.g. plan in one session, implement in the next); the budget below is the *ideal* single-session total. Change size is measured in lines of code: a split proposal fires if **any** of: >200 lines of net change with tests and fixtures counted in full; >5 files; >5 independent design decisions (counted in the plan's Steps); a change touching a public API, persistence/migration, security, or wire format; a verification pass (tests, build) that plausibly needs more than one fix round. The estimate must name the concrete files the lines land in — an estimate without file names is not an estimate — and show the per-stage session budget (order-of-magnitude estimates):
 

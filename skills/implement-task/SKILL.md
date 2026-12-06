@@ -9,16 +9,16 @@ Read `.laaw/workflow/workflow.md` first if you have not read it this session.
 
 ## Steps
 
-1. Identify the task folder (folders are named `{id}_{slug}`):
-   - Simple task / top-level supertask: `.laaw/tasks/{id}_{slug}/`
-   - Subtask: `.laaw/tasks/{parent}/{id}_{slug}/` (nested inside the parent's folder). Verify the subtask belongs to this supertask by checking the supertask's `_subtasks.md`.
-2. Check dependencies from the ledger (each task's `meta.json` `dependencies`; the generated views are `_tasks.md` and the supertask's `_subtasks.md`). If any dependency is not `done`:
+1. Identify the task folder (folders are named `{id}__{slug}`):
+   - Simple task / top-level supertask: `.laaw/tasks/{id}__{slug}/`
+   - Subtask: `.laaw/tasks/{parent_id}__{parent_slug}/{id}__{slug}/` (nested inside the parent's folder). Verify the subtask belongs to this supertask by checking the supertask's `_subtasks.md`.
+2. Check dependencies from the ledger (each task's record in `.laaw/tasks/records/<id>.json` — its `dependencies` field; the generated views are `_tasks.md` and the supertask's `_subtasks.md`). If any dependency is not `done`:
    - **Refuse to implement.** Tell the user which dependencies are unsatisfied. Stop.
 3. Read your context, in this order:
    - First: the task's `task.md`, then every file listed in its Context section (context files first, then any codebase files listed there).
    - If implementing a **subtask**: also read the supertask's `task.md`, `notes.md`, and `staged.md` (if they exist) — they contain the overall plan, decisions, gotchas, and staged context from earlier subtasks that bear on this one.
    - Only after finishing the above may you read additional codebase files — and only what you need for the implementation.
-4. Set the task's status to `in-progress` via `laaw task status <id> in-progress`, if it is not already `in-progress` (it regenerates the tables).
+4. Set the task's status to `in-progress` via `laaw task status <id> in-progress`, if it is not already `in-progress` (it regenerates the views).
 5. Implement the Steps **in order**, staying inside In scope. After each step, before starting the next one:
    - Verify its stated resulting state is met before proceeding to the next. If a step's resulting state cannot be achieved, stop and report to the user (record in `notes.md` under `deviations`).
    - **Immediately write a progress note** in `notes.md` under `progression`: what was done in that step (files/modules created or changed, key outcomes), so a resumed session knows exactly where to pick up. Do this right after the step's resulting state is verified — not at the end of the implementation and not in one batch for all steps. The note must be written to disk (via the file tools) before you begin the next step; keeping it only in conversation memory does not count.
@@ -49,7 +49,7 @@ If the user asks to resume an implementation that was stopped mid-task (status `
 ## Rules
 
 - The approved plan is the contract and is immutable: after approval, the only mutable files in the task folder are `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI). Any departure from the plan is a deviation and must be recorded in `notes.md` under `deviations`.
-- A cancelled dependency never becomes `done`, so its dependents are blocked until the user acts on them. The `dependencies` list in each task's `meta.json` is the mutable state ledger — re-pointing a dependency is a CLI edit (`laaw task edit <id> --add-dep <new> --remove-dep <old>`).
+- A cancelled dependency never becomes `done`, so its dependents are blocked until the user acts on them. The `dependencies` list in each task's record (`.laaw/tasks/records/<id>.json`) is the mutable state ledger — re-pointing a dependency is a CLI edit (`laaw task edit <id> --add-dep <new> --remove-dep <old>`).
 - Do not expand scope. If you discover work that is out of scope, note it in `notes.md` and tell the user; do not do it.
 - Context comes from the plan's Context section first: read the linked `.laaw/context/` files before reading any other files from the codebase.
 - Keep any new or edited project files consistent with the documented architecture in `.laaw/context/`.
