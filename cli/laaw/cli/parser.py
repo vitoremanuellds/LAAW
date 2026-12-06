@@ -108,8 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_edit.add_argument(f"--{ARG_NAME}", dest=ARG_NAME, nargs="?", default=None, help=NAME_HELP)
     p_edit.add_argument(f"--{ARG_DESCRIPTION}", dest=ARG_DESCRIPTION, nargs="?", default=None, help=DESC_HELP)
     p_edit.add_argument(f"--{ARG_TYPE}", dest=ARG_TYPE, nargs="?", default=None, help=TYPE_HELP)
-    p_edit.add_argument(f"--{ARG_ADD_DEP}", dest=ARG_ADD_DEP, nargs="?", default=None, help=ADD_DEP_HELP)
-    p_edit.add_argument(f"--{ARG_REMOVE_DEP}", dest=ARG_REMOVE_DEP, nargs="?", default=None, help=REMOVE_DEP_HELP)
+    p_edit.add_argument(f"--{ARG_ADD_DEP}", dest="add_dep", nargs="?", default=None, help=ADD_DEP_HELP)
+    p_edit.add_argument(f"--{ARG_REMOVE_DEP}", dest="remove_dep", nargs="?", default=None, help=REMOVE_DEP_HELP)
 
     p_delete = task_sub.add_parser("delete", help=TASK_DELETE_HELP)
     p_delete.add_argument(ARG_ID, help=ID_HELP)
@@ -128,11 +128,18 @@ def build_parser() -> argparse.ArgumentParser:
     # sync tasks: push/pull against the central repo
     p_sync_tasks = sync_sub.add_parser(COMMAND_SYNC_TASKS, help=SYNC_TASKS_HELP)
     sync_tasks_sub = p_sync_tasks.add_subparsers(dest=ARG_SUBACTION, required=True)
-    sync_tasks_sub.add_parser(COMMAND_PUSH, help=PUSH_HELP)
+    p_push = sync_tasks_sub.add_parser(COMMAND_PUSH, help=PUSH_HELP)
+    p_push.add_argument(
+        f"--{ARG_FORCE}",
+        dest="force",
+        action=STORE_TRUE,
+        default=False,
+        help=FORCE_HELP,
+    )
     p_pull = sync_tasks_sub.add_parser(COMMAND_PULL, help=PULL_HELP)
     p_pull.add_argument(
         f"--{ARG_FORCE}",
-        dest=ARG_FORCE,
+        dest="force",
         action=STORE_TRUE,
         default=False,
         help=FORCE_HELP,

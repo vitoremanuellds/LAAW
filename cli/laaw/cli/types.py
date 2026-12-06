@@ -43,7 +43,7 @@ class SyncTasksArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SyncTasksArgs:
-        return SyncTasksArgs(subaction=args.subaction, force=bool(getattr(args, "force", False)))
+        return SyncTasksArgs(subaction=args.subaction, force=bool(args.force))
 
 
 @dataclass(frozen=True)
