@@ -18,8 +18,8 @@ from ..constants import (
     ERROR_PREFIX,
     GIT_COMMIT_MSG,
     LOCAL_TASKS_MISSING_MSG,
-    PULLED_MSG,
     PULL_REFUSED_MSG,
+    PULLED_MSG,
     PUSHED_MSG,
     TASKS_FOLDER,
 )
@@ -28,7 +28,12 @@ if TYPE_CHECKING:
     from ..ledger.storage import TaskStore
 
 
-def push_tasks(central_repo: Path, project: str, base: Path = Path(), store: TaskStore | None = None) -> None:
+def push_tasks(
+    central_repo: Path,
+    project: str,
+    base: Path | None = None,
+    store: TaskStore | None = None,
+) -> None:
     """Replace <central>/<project>/tasks with the local tasks tree.
 
     Push replaces the central copy with the local tree; if the central path
@@ -36,7 +41,8 @@ def push_tasks(central_repo: Path, project: str, base: Path = Path(), store: Tas
     If a store is attached, flushes it first so the pushed tree includes
     any pending buffered state.
     """
-    tasks_dir = base / DOT_LAAW_DIR / TASKS_FOLDER
+    base_path = Path() if base is None else base
+    tasks_dir = base_path / DOT_LAAW_DIR / TASKS_FOLDER
     if store is not None:
         store.flush()
     if not central_repo.is_dir():
@@ -54,7 +60,7 @@ def push_tasks(central_repo: Path, project: str, base: Path = Path(), store: Tas
 def pull_tasks(
     central_repo: Path,
     project: str,
-    base: Path = Path(),
+    base: Path | None = None,
     store: TaskStore | None = None,
     force: bool = False,
 ) -> None:
@@ -64,7 +70,8 @@ def pull_tasks(
     in which case the local tree is replaced by the central one.
     If a store is attached, rebuilds its in-memory state after the replace.
     """
-    tasks_dir = base / DOT_LAAW_DIR / TASKS_FOLDER
+    base_path = Path() if base is None else base
+    tasks_dir = base_path / DOT_LAAW_DIR / TASKS_FOLDER
     central_tasks = central_repo / project / TASKS_FOLDER
     if not central_tasks.is_dir():
         _fail(CENTRAL_TASKS_MISSING_MSG.format(path=central_tasks))
@@ -81,8 +88,15 @@ def pull_tasks(
 def _git_commit(central_repo: Path, project: str) -> None:
     if not _is_git_repo(central_repo):
         return
-    subprocess.run(("git", "add", "."), cwd=central_repo, check=True, capture_output=True)
-    if subprocess.run(("git", "diff", "--cached", "--quiet"), cwd=central_repo).returncode == 0:
+    subprocess.run(
+        ("git", "add", "."), cwd=central_repo, check=True, capture_output=True
+    )
+    if (
+        subprocess.run(
+            ("git", "diff", "--cached", "--quiet"), cwd=central_repo
+        ).returncode
+        == 0
+    ):
         return
     subprocess.run(
         ("git", "commit", "-m", GIT_COMMIT_MSG.format(project=project)),

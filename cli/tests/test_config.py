@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from laaw.config import Config, ConfigError, load_config
+from laaw.config import ConfigError, load_config
 from laaw.constants import CONFIG_FILE, DOT_LAAW_DIR
 
 

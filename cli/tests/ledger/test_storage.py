@@ -33,7 +33,7 @@ class LoadTests(unittest.TestCase):
         # Arrange
         root = Path(tempfile.mkdtemp())
         (root / "records").mkdir(parents=True)
-        record = {
+        record: dict[str, object] = {
             "id": "T1-00001", "status": "not-planned", "name": "Test task",
             "description": "desc", "type": "simple", "dependencies": [], "parent": None,
         }

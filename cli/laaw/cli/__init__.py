@@ -25,7 +25,7 @@ Subcommands:
 from __future__ import annotations
 
 from ..constants import COMMAND_SETUP, COMMAND_SYNC, COMMAND_TASK, COMMAND_TASKS
-from ..paths import CheckoutRoot, checkout_root
+from ..paths import checkout_root
 from . import setup, sync, task, tasks
 from .parser import build_parser
 from .types import command_of

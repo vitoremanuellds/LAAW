@@ -40,9 +40,10 @@ def _is_json_object(value: object) -> TypeIs[dict[str, object]]:
     return isinstance(value, dict)
 
 
-def load_config(base: Path = Path()) -> Config:
+def load_config(base: Path | None = None) -> Config:
     """Read and validate the config pointer at <base>/.laaw/config.json."""
-    path = base / DOT_LAAW_DIR / CONFIG_FILE
+    base_path = Path() if base is None else base
+    path = base_path / DOT_LAAW_DIR / CONFIG_FILE
     if not path.is_file():
         raise ConfigError(CONFIG_MISSING_MSG.format(path=path))
     try:
