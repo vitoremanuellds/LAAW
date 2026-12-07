@@ -7,12 +7,12 @@ from pathlib import Path
 
 from ..constants import DOT_LAAW_DIR, TASKS_FOLDER
 from ..ledger import TaskStore, get, render_views, task_tree
-from .types import TasksListArgs
+from .types import TasksListArgs, action_of
 
 
 def handle(args: argparse.Namespace) -> None:
     """Dispatch a parsed `laaw tasks …` invocation."""
-    action = args.action
+    action = action_of(args)
     if action == "render":
         _render()
     elif action == "list":

@@ -12,6 +12,41 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def _string(args: argparse.Namespace, name: str) -> str:
+    """Read a required string attribute from a parsed namespace."""
+    value: str = getattr(args, name)
+    return value
+
+
+def _optional_string(args: argparse.Namespace, name: str) -> str | None:
+    """Read an optional string attribute (None when unset) from a parsed namespace."""
+    value: str | None = getattr(args, name)
+    return value
+
+
+def _flag(args: argparse.Namespace, name: str) -> bool:
+    """Read a boolean flag attribute from a parsed namespace, coerced with bool()."""
+    return bool(getattr(args, name))
+
+
+def _expanded_path(args: argparse.Namespace, name: str) -> Path:
+    """Read a path attribute, expanding `~` and resolving against the cwd."""
+    value: str = getattr(args, name)
+    return Path(value).expanduser().resolve()
+
+
+def command_of(args: argparse.Namespace) -> str:
+    """The top-level command chosen on the `laaw` parser (sync, task, tasks, setup)."""
+    value: str = getattr(args, "command")
+    return value
+
+
+def action_of(args: argparse.Namespace) -> str:
+    """The subcommand action within a command family (add, edit, render, …)."""
+    value: str = getattr(args, "action")
+    return value
+
+
 @dataclass(frozen=True)
 class SyncWorkflowArgs:
     """`laaw sync workflow [path]`."""
@@ -20,7 +55,7 @@ class SyncWorkflowArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SyncWorkflowArgs:
-        return SyncWorkflowArgs(path=Path(args.path).expanduser().resolve())
+        return SyncWorkflowArgs(path=_expanded_path(args, "path"))
 
 
 @dataclass(frozen=True)
@@ -31,7 +66,7 @@ class SyncSkillsArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SyncSkillsArgs:
-        return SyncSkillsArgs(path=Path(args.path).expanduser().resolve())
+        return SyncSkillsArgs(path=_expanded_path(args, "path"))
 
 
 @dataclass(frozen=True)
@@ -43,7 +78,7 @@ class SyncTasksArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SyncTasksArgs:
-        return SyncTasksArgs(subaction=args.subaction, force=bool(args.force))
+        return SyncTasksArgs(subaction=_string(args, "subaction"), force=_flag(args, "force"))
 
 
 @dataclass(frozen=True)
@@ -58,14 +93,14 @@ class TaskAddArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TaskAddArgs:
-        raw_deps = args.deps or ""
+        raw_deps = _string(args, "deps") or ""
         deps = tuple(d.strip() for d in raw_deps.split(",") if d.strip())
         return TaskAddArgs(
-            name=args.name,
-            description=args.description,
-            task_type=args.type,
+            name=_string(args, "name"),
+            description=_string(args, "description"),
+            task_type=_string(args, "type"),
             deps=deps,
-            parent=args.parent,
+            parent=_optional_string(args, "parent"),
         )
 
 
@@ -83,12 +118,12 @@ class TaskEditArgs:
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TaskEditArgs:
         return TaskEditArgs(
-            task_id=args.id,
-            name=args.name,
-            description=args.description,
-            task_type=args.type,
-            add_dep=args.add_dep,
-            remove_dep=args.remove_dep,
+            task_id=_string(args, "id"),
+            name=_optional_string(args, "name"),
+            description=_optional_string(args, "description"),
+            task_type=_optional_string(args, "type"),
+            add_dep=_optional_string(args, "add_dep"),
+            remove_dep=_optional_string(args, "remove_dep"),
         )
 
 
@@ -100,7 +135,7 @@ class TaskDeleteArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TaskDeleteArgs:
-        return TaskDeleteArgs(task_id=args.id)
+        return TaskDeleteArgs(task_id=_string(args, "id"))
 
 
 @dataclass(frozen=True)
@@ -112,7 +147,7 @@ class TaskStatusArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TaskStatusArgs:
-        return TaskStatusArgs(task_id=args.id, status=args.status)
+        return TaskStatusArgs(task_id=_string(args, "id"), status=_string(args, "status"))
 
 
 @dataclass(frozen=True)
@@ -123,7 +158,7 @@ class TasksListArgs:
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TasksListArgs:
-        return TasksListArgs(task_id=args.id)
+        return TasksListArgs(task_id=_optional_string(args, "id"))
 
 
 @dataclass(frozen=True)
@@ -140,10 +175,10 @@ class SetupArgs:
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SetupArgs:
         return SetupArgs(
-            path=Path(args.path).expanduser().resolve(),
-            workflow=args.workflow,
-            skills=args.skills,
-            no_agents_md=bool(args.no_agents_md),
-            tasks_repo=args.tasks_repo,
-            tasks_dir=args.tasks_dir,
+            path=_expanded_path(args, "path"),
+            workflow=_optional_string(args, "workflow"),
+            skills=_optional_string(args, "skills"),
+            no_agents_md=_flag(args, "no_agents_md"),
+            tasks_repo=_optional_string(args, "tasks_repo"),
+            tasks_dir=_optional_string(args, "tasks_dir"),
         )

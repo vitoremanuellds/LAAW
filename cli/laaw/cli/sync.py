@@ -20,12 +20,12 @@ from ..constants import (
 from ..ledger import TaskStore
 from ..paths import CheckoutRoot
 from ..sync import pull_tasks, push_tasks, sync_skills, sync_workflow
-from .types import SyncSkillsArgs, SyncTasksArgs, SyncWorkflowArgs
+from .types import SyncSkillsArgs, SyncTasksArgs, SyncWorkflowArgs, action_of
 
 
 def handle(args: argparse.Namespace, checkout: CheckoutRoot) -> None:
     """Dispatch a parsed `laaw sync …` invocation."""
-    action = args.action
+    action = action_of(args)
     if action == COMMAND_WORKFLOW:
         _workflow(SyncWorkflowArgs.from_namespace(args), checkout)
     elif action == COMMAND_SKILLS:

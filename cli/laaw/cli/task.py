@@ -6,15 +6,23 @@ import argparse
 from pathlib import Path
 
 from ..constants import COMMAND_STATUS, DOT_LAAW_DIR, TASKS_FOLDER
-from ..ledger import TaskStore, add_task, delete_task, edit_task, render_views, row_for, set_status
+from ..ledger import (
+    TaskStore,
+    add_task,
+    delete_task,
+    edit_task,
+    render_views,
+    row_for,
+    set_status,
+)
 from ..sync import auto_push
-from .types import TaskAddArgs, TaskDeleteArgs, TaskEditArgs, TaskStatusArgs
+from .types import TaskAddArgs, TaskDeleteArgs, TaskEditArgs, TaskStatusArgs, action_of
 
 
 def handle(args: argparse.Namespace) -> None:
     """Dispatch a parsed `laaw task …` invocation."""
     store = TaskStore(Path().resolve() / DOT_LAAW_DIR / TASKS_FOLDER)
-    action = args.action
+    action = action_of(args)
     if action == "add":
         _add(store, TaskAddArgs.from_namespace(args))
     elif action == "edit":

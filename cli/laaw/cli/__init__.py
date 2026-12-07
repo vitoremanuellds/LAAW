@@ -28,6 +28,7 @@ from ..constants import COMMAND_SETUP, COMMAND_SYNC, COMMAND_TASK, COMMAND_TASKS
 from ..paths import CheckoutRoot, checkout_root
 from . import setup, sync, task, tasks
 from .parser import build_parser
+from .types import command_of
 
 
 def main() -> None:
@@ -39,7 +40,7 @@ def run(argv: list[str] | None = None) -> None:
     """Parse `argv` (defaults to sys.argv) and dispatch to the command handler."""
     checkout = checkout_root()
     args = build_parser().parse_args(argv)
-    command = args.command
+    command = command_of(args)
     if command == COMMAND_SYNC:
         sync.handle(args, checkout)
     elif command == COMMAND_TASK:
