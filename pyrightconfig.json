@@ -2,5 +2,9 @@
   "include": ["cli"],
   "extraPaths": ["cli"],
   "pythonVersion": "3.15",
-  "reportUnusedCallResult": "none"
+  "reportUnusedCallResult": "none",
+  // Boundary values (json.loads output, argparse Namespace attrs) are Any by
+  // nature; reportAny fires on every binding of them and cannot be satisfied
+  // in code — see basedpyright issues #1235 and #1131. User decision, 2026-12.
+  "reportAny": "none"
 }
