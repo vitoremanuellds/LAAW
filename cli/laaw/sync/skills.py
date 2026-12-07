@@ -9,8 +9,8 @@ from pathlib import Path
 from ..constants import (
     COPIED_MSG,
     ERROR_PREFIX,
-    NOT_IN_CHECKOUT_MSG,
     NO_SKILLS_MSG,
+    NOT_IN_CHECKOUT_MSG,
     SKILLS_SYNCED_MSG,
 )
 

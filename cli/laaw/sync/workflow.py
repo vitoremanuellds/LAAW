@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..constants import (
-    COPIED_MSG,
     CONTEXT_FOLDER,
     CONTEXT_INDEX_FILE,
     CONTEXT_INDEX_TEMPLATE,
+    COPIED_MSG,
     CREATED_MSG,
     DOT_LAAW_DIR,
     EMPTY,
@@ -69,7 +69,9 @@ def _create_skeleton(target: Path, store: TaskStore | None) -> None:
     ):
         folder = target / DOT_LAAW_DIR / rel
         folder.mkdir(parents=True, exist_ok=True)
-        index = folder / (TASKS_INDEX_FILE if rel == TASKS_FOLDER else CONTEXT_INDEX_FILE)
+        index = folder / (
+            TASKS_INDEX_FILE if rel == TASKS_FOLDER else CONTEXT_INDEX_FILE
+        )
         if index.exists():
             print(KEPT_MSG.format(path=index))
         elif store is not None:
