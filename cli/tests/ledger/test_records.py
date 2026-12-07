@@ -6,7 +6,8 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from laaw.ledger import TaskStore, add_task, delete_task, edit_task, get as op_get, is_planned, plan_task, render_views, set_status, make_id, slugify
+from laaw.constants import DEFAULT_TYPE, EMPTY
+from laaw.ledger import TaskStore, add_task, delete_task, edit_task, get as op_get, is_planned, plan_task, record_from_dict, render_views, set_status, make_id, slugify
 
 
 class SlugifyTests(unittest.TestCase):
@@ -528,6 +529,84 @@ class LedgerStatusTests(unittest.TestCase):
             # Act & Assert
             with self.assertRaises(SystemExit):
                 set_status(led, "NOPE", "planning")
+
+
+class RecordFromDictTests(unittest.TestCase):
+    def test_given_valid_dict_when_built_then_record_has_every_field(self) -> None:
+        # Arrange
+        data = {
+            "id": "26-12-06-1210",
+            "status": "done",
+            "name": "Demo task",
+            "description": "A description",
+            "type": "simple",
+            "dependencies": ["BETQ-67036"],
+            "parent": None,
+        }
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        assert record is not None
+        self.assertEqual(record.id, "26-12-06-1210")
+        self.assertEqual(record.status, "done")
+        self.assertEqual(record.name, "Demo task")
+        self.assertEqual(record.description, "A description")
+        self.assertEqual(record.type, "simple")
+        self.assertEqual(record.dependencies, ["BETQ-67036"])
+        self.assertIsNone(record.parent)
+        self.assertEqual(record.folder, Path())
+
+    def test_given_missing_required_field_when_built_then_returns_none(self) -> None:
+        # Arrange
+        data = {"status": "planning", "name": "No id"}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        self.assertIsNone(record)
+
+    def test_given_non_string_field_when_built_then_returns_none(self) -> None:
+        # Arrange
+        data = {"id": "26-12-06-1210", "status": "planning", "name": 42}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        self.assertIsNone(record)
+
+    def test_given_non_list_dependencies_when_built_then_returns_none(self) -> None:
+        # Arrange
+        data = {"id": "X", "status": "planning", "name": "n", "dependencies": "BETQ"}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        self.assertIsNone(record)
+
+    def test_given_non_string_dependency_when_built_then_returns_none(self) -> None:
+        # Arrange
+        data = {"id": "X", "status": "planning", "name": "n", "dependencies": ["BETQ", 42]}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        self.assertIsNone(record)
+
+    def test_given_non_string_parent_when_built_then_returns_none(self) -> None:
+        # Arrange
+        data = {"id": "X", "status": "planning", "name": "n", "parent": 42}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        self.assertIsNone(record)
+
+    def test_given_missing_optional_fields_when_built_then_defaults_apply(self) -> None:
+        # Arrange
+        data = {"id": "X", "status": "planning", "name": "n"}
+        # Act
+        record = record_from_dict(data)
+        # Assert
+        assert record is not None
+        self.assertEqual(record.description, EMPTY)
+        self.assertEqual(record.type, DEFAULT_TYPE)
+        self.assertEqual(record.dependencies, [])
+        self.assertIsNone(record.parent)
 
 
 if __name__ == "__main__":

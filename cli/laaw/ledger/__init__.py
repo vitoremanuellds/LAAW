@@ -10,7 +10,7 @@ from .operations import (
     row_for,
     set_status,
 )
-from .records import TaskRecord, make_id, slugify
+from .records import TaskRecord, make_id, record_from_dict, slugify
 from .render import render_views, task_entry, task_list, task_tree
 from .storage import (
     CreateFolder,
@@ -38,6 +38,7 @@ __all__ = [
     "is_planned",
     "make_id",
     "plan_task",
+    "record_from_dict",
     "render_views",
     "row_for",
     "set_status",

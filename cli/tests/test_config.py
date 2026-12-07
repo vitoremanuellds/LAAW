@@ -70,6 +70,17 @@ class ConfigTests(unittest.TestCase):
             # Assert
             self.assertIn("invalid JSON", str(ctx.exception))
 
+    def test_given_non_string_value_when_loaded_then_raises_config_error(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            self._write_config(target, '{"central_repo": 42, "project": "proj-a"}')
+            # Act
+            with self.assertRaises(ConfigError) as ctx:
+                load_config(target)
+            # Assert
+            self.assertIn("invalid JSON", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

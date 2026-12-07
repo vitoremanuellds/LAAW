@@ -6,8 +6,9 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TypeIs
 
-from ..constants import HYPHEN
+from ..constants import DEFAULT_TYPE, EMPTY, HYPHEN
 
 
 def make_id(existing: set[str] | None = None, now: datetime | None = None) -> str:
@@ -50,3 +51,59 @@ class TaskRecord:
     dependencies: list[str] = field(default_factory=list)
     parent: str | None = None  # supertask ID for subtasks; None for top-level tasks
     folder: Path = Path()  # resolved record path, not serialized; set on load/create
+
+
+def _is_json_object(value: object) -> TypeIs[dict[str, object]]:
+    """Narrow a parsed JSON value to an object with typed field values."""
+    return isinstance(value, dict)
+
+
+def _is_json_list(value: object) -> TypeIs[list[object]]:
+    """Narrow a parsed JSON value to an array with typed element values."""
+    return isinstance(value, list)
+
+
+def record_from_dict(data: object) -> TaskRecord | None:
+    """Build a TaskRecord from a parsed JSON value, extracting every field.
+
+    Returns None when `data` is not a JSON object, when a required field
+    (id, status, name) is missing or not a string, or when an optional
+    field has an unexpected type. The record's `folder` is left at its
+    default; the loader assigns the record's actual path.
+    """
+    if not _is_json_object(data):
+        return None
+    task_id = data.get("id")
+    status = data.get("status")
+    name = data.get("name")
+    if not isinstance(task_id, str) or not isinstance(status, str) or not isinstance(name, str):
+        return None
+    description = data.get("description", EMPTY)
+    if not isinstance(description, str):
+        return None
+    task_type = data.get("type", DEFAULT_TYPE)
+    if not isinstance(task_type, str):
+        return None
+    raw_dependencies = data.get("dependencies", [])
+    if not _is_json_list(raw_dependencies):
+        return None
+    dependencies: list[str] = []
+    for item in raw_dependencies:
+        if not isinstance(item, str):
+            return None
+        dependencies.append(item)
+    raw_parent = data.get("parent")
+    parent: str | None = None
+    if raw_parent is not None:
+        if not isinstance(raw_parent, str):
+            return None
+        parent = raw_parent
+    return TaskRecord(
+        id=task_id,
+        status=status,
+        name=name,
+        description=description,
+        type=task_type,
+        dependencies=dependencies,
+        parent=parent,
+    )

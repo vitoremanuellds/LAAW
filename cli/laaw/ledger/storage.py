@@ -14,13 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..constants import (
-    DEFAULT_TYPE,
-    EMPTY,
     FOLDER_SEP,
     NEWLINE,
     RECORDS_FOLDER,
 )
-from .records import TaskRecord, slugify
+from .records import TaskRecord, record_from_dict, slugify
 
 
 @dataclass
@@ -196,19 +194,13 @@ class TaskStore:
 
     def _load_record(self, path: Path) -> TaskRecord | None:
         try:
-            data = json.loads(path.read_text())
-            return TaskRecord(
-                id=data["id"],
-                status=data["status"],
-                name=data["name"],
-                description=data.get("description", EMPTY),
-                type=data.get("type", DEFAULT_TYPE),
-                dependencies=data.get("dependencies", []),
-                parent=data.get("parent"),
-                folder=path,
-            )
-        except (json.JSONDecodeError, KeyError):
+            data: object = json.loads(path.read_text())
+        except json.JSONDecodeError:
             return None
+        record = record_from_dict(data)
+        if record is not None:
+            record.folder = path
+        return record
 
     def _record_json(self, record: TaskRecord) -> str:
         data = {
