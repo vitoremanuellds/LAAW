@@ -6,11 +6,11 @@ import argparse
 
 from ..constants import (
     ADD_DEP_HELP,
-    ARG_ADD_DEP,
     ARG_ACTION,
+    ARG_ADD_DEP,
     ARG_COMMAND,
-    ARG_DESCRIPTION,
     ARG_DEPS,
+    ARG_DESCRIPTION,
     ARG_FORCE,
     ARG_ID,
     ARG_NAME,
@@ -36,8 +36,8 @@ from ..constants import (
     COMMAND_TASKS,
     COMMAND_WORKFLOW,
     DEFAULT_CURRENT_DIR,
-    DESC_HELP,
     DEPS_HELP,
+    DESC_HELP,
     EMPTY,
     FORCE_HELP,
     ID_HELP,
@@ -62,14 +62,14 @@ from ..constants import (
     TASK_ADD_HELP,
     TASK_DELETE_HELP,
     TASK_EDIT_HELP,
+    TASK_STATUS_HELP,
+    TASKS_DIR_HELP,
     TASKS_LIST_HELP,
     TASKS_RENDER_HELP,
-    TASK_STATUS_HELP,
+    TASKS_REPO_HELP,
     TYPE_HELP,
     WORKFLOW_HELP,
     WORKFLOW_OPT_HELP,
-    TASKS_REPO_HELP,
-    TASKS_DIR_HELP,
 )
 
 
@@ -98,18 +98,48 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_add = task_sub.add_parser("add", help=TASK_ADD_HELP)
     p_add.add_argument(ARG_NAME, help=NAME_HELP)
-    p_add.add_argument(f"--{ARG_DESCRIPTION}", dest=ARG_DESCRIPTION, nargs="?", default=EMPTY, help=DESC_HELP)
-    p_add.add_argument(f"--{ARG_TYPE}", dest=ARG_TYPE, nargs="?", default="simple", help=TYPE_HELP)
-    p_add.add_argument(f"--{ARG_DEPS}", dest=ARG_DEPS, nargs="?", default=EMPTY, help=DEPS_HELP)
-    p_add.add_argument(f"--{ARG_PARENT}", dest=ARG_PARENT, nargs="?", default=None, help=PARENT_HELP)
+    p_add.add_argument(
+        f"--{ARG_DESCRIPTION}",
+        dest=ARG_DESCRIPTION,
+        nargs="?",
+        default=EMPTY,
+        help=DESC_HELP,
+    )
+    p_add.add_argument(
+        f"--{ARG_TYPE}", dest=ARG_TYPE, nargs="?", default="simple", help=TYPE_HELP
+    )
+    p_add.add_argument(
+        f"--{ARG_DEPS}", dest=ARG_DEPS, nargs="?", default=EMPTY, help=DEPS_HELP
+    )
+    p_add.add_argument(
+        f"--{ARG_PARENT}", dest=ARG_PARENT, nargs="?", default=None, help=PARENT_HELP
+    )
 
     p_edit = task_sub.add_parser("edit", help=TASK_EDIT_HELP)
     p_edit.add_argument(ARG_ID, help=ID_HELP)
-    p_edit.add_argument(f"--{ARG_NAME}", dest=ARG_NAME, nargs="?", default=None, help=NAME_HELP)
-    p_edit.add_argument(f"--{ARG_DESCRIPTION}", dest=ARG_DESCRIPTION, nargs="?", default=None, help=DESC_HELP)
-    p_edit.add_argument(f"--{ARG_TYPE}", dest=ARG_TYPE, nargs="?", default=None, help=TYPE_HELP)
-    p_edit.add_argument(f"--{ARG_ADD_DEP}", dest="add_dep", nargs="?", default=None, help=ADD_DEP_HELP)
-    p_edit.add_argument(f"--{ARG_REMOVE_DEP}", dest="remove_dep", nargs="?", default=None, help=REMOVE_DEP_HELP)
+    p_edit.add_argument(
+        f"--{ARG_NAME}", dest=ARG_NAME, nargs="?", default=None, help=NAME_HELP
+    )
+    p_edit.add_argument(
+        f"--{ARG_DESCRIPTION}",
+        dest=ARG_DESCRIPTION,
+        nargs="?",
+        default=None,
+        help=DESC_HELP,
+    )
+    p_edit.add_argument(
+        f"--{ARG_TYPE}", dest=ARG_TYPE, nargs="?", default=None, help=TYPE_HELP
+    )
+    p_edit.add_argument(
+        f"--{ARG_ADD_DEP}", dest="add_dep", nargs="?", default=None, help=ADD_DEP_HELP
+    )
+    p_edit.add_argument(
+        f"--{ARG_REMOVE_DEP}",
+        dest="remove_dep",
+        nargs="?",
+        default=None,
+        help=REMOVE_DEP_HELP,
+    )
 
     p_delete = task_sub.add_parser("delete", help=TASK_DELETE_HELP)
     p_delete.add_argument(ARG_ID, help=ID_HELP)
@@ -153,10 +183,41 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_CURRENT_DIR,
         help=SETUP_PATH_HELP,
     )
-    p_setup.add_argument(f"--{ARG_WORKFLOW}", dest=ARG_WORKFLOW, nargs="?", default=None, help=WORKFLOW_OPT_HELP)
-    p_setup.add_argument(f"--{ARG_SKILLS}", dest=ARG_SKILLS, nargs="?", default=None, help=SKILLS_OPT_HELP)
-    p_setup.add_argument(f"--{ARG_NO_AGENTS_MD}", dest=ARG_NO_AGENTS_MD, action=STORE_TRUE, default=False, help=NO_AGENTS_MD_HELP)
-    p_setup.add_argument(f"--{ARG_TASKS_REPO}", dest=ARG_TASKS_REPO, nargs="?", default=None, help=TASKS_REPO_HELP)
-    p_setup.add_argument(f"--{ARG_TASKS_DIR}", dest=ARG_TASKS_DIR, nargs="?", default=None, help=TASKS_DIR_HELP)
+    p_setup.add_argument(
+        f"--{ARG_WORKFLOW}",
+        dest=ARG_WORKFLOW,
+        nargs="?",
+        default=None,
+        help=WORKFLOW_OPT_HELP,
+    )
+    p_setup.add_argument(
+        f"--{ARG_SKILLS}",
+        dest=ARG_SKILLS,
+        nargs="?",
+        default=None,
+        help=SKILLS_OPT_HELP,
+    )
+    # dests are underscore identifiers: the conversions read args.no_agents_md etc.
+    p_setup.add_argument(
+        f"--{ARG_NO_AGENTS_MD}",
+        dest="no_agents_md",
+        action=STORE_TRUE,
+        default=False,
+        help=NO_AGENTS_MD_HELP,
+    )
+    p_setup.add_argument(
+        f"--{ARG_TASKS_REPO}",
+        dest="tasks_repo",
+        nargs="?",
+        default=None,
+        help=TASKS_REPO_HELP,
+    )
+    p_setup.add_argument(
+        f"--{ARG_TASKS_DIR}",
+        dest="tasks_dir",
+        nargs="?",
+        default=None,
+        help=TASKS_DIR_HELP,
+    )
 
     return parser
