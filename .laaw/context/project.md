@@ -25,7 +25,7 @@ It is not a project management solution — it is a way for a user to work with 
 | `README.md` | User-facing documentation |
 | `pyrightconfig.json` | Type-checker config |
 | `.laaw/context/` | This wiki; the only `.laaw/` part that is committed |
-| `.laaw/workflow/`, `.laaw/tasks/` | Per-machine, git-ignored; `.laaw/workflow/workflow.md` is a synced copy of `workflow/workflow.md`; `.laaw/tasks/` contains nested `meta/` folders (one `<id>.json` record per task) alongside working folders |
+| `.laaw/workflow/`, `.laaw/tasks/` | Per-machine, git-ignored; `.laaw/workflow/workflow.md` is a synced copy of `workflow/workflow.md`; `.laaw/tasks/` contains a flat `records/` folder (one `<id>.json` record per task) alongside `{id}__{slug}` working folders |
 | `.laaw/config.json` | Optional central-repo pointer (written by `laaw setup`); git-ignored |
 | `.agents/skills/` | Synced copy of `skills/` for the local agent; git-ignored |
 | `.pi/extensions/pi-permission-system/` | User-local permission config; not project content |
