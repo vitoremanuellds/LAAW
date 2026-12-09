@@ -25,7 +25,15 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 
 ## Statuses
 
-`not-planned` → `planning` → `in-progress` → `propagating-context` → `done`; plus `cancelled` (terminal, like `done`). A dependency is satisfied only when `done`.
+Six statuses: `not-planned`, `planning`, `in-progress`, `propagating-context`, `done`, `cancelled`. The CLI enforces the ladder (`constants.ALLOWED_TRANSITIONS`) rather than merely describing it — a task may only move along these edges:
+
+- `not-planned` → `planning`, `cancelled`
+- `planning` → `in-progress`, `cancelled`
+- `in-progress` → `planning`, `propagating-context`, `cancelled`
+- `propagating-context` → `planning`, `in-progress`, `done`, `cancelled`
+- `done` and `cancelled` are terminal.
+
+Two consequences: `done` is unreachable from `in-progress`, so propagation can never be skipped; and `not-planned` has no incoming edge — it is minted by `task add`, never a target of a status change, so an abandoned registration is cancelled or deleted rather than un-planned. Entering `in-progress` requires every dependency to be `done`; a dependency whose record no longer exists counts as not done.
 
 ## The loop
 
