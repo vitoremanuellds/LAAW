@@ -145,6 +145,7 @@ Keeping context current is part of propagation: files a task changed are updated
 
 ## Rules
 
+- **Trivial changes skip the workflow.** A change that passes the `trivial-change` skill's checklist — no public API, persistence, security, or wire format; one module; no open design decision; 30 net lines or fewer across 3 files or fewer; reversible; validations green without a fix round — needs no ledger record, no plan file, and no gates: the agent names the checklist result, states the plan in conversation, implements it, and writes context only if project state changed. Any fired disqualifier, or a change that grows mid-flight, hands off to `plan-task`.
 - **Dependencies gate implementation.** Never implement a task whose dependencies are not `done`. If asked, refuse and name the unsatisfied dependencies.
 - **Registration ≠ planning.** Registering a task = `laaw task add` (the `<id>.json` record only — no working folder). Planning = creating the `{id}__{slug}/` working folder + `notes.md`, then writing the task's `task.md` plan file. For simple tasks and supertasks, do both in one swoop (and register a supertask's planned subtasks alongside it, via `--parent`). For subtasks, never in one swoop: their plan file is written only when the user explicitly asks to plan that subtask, and `staged.md` is never created ahead of time.
 - **Approved plans are immutable.** After a plan is approved, the only mutable files in the task folder are `notes.md` (and the supertask's `_subtasks.md`, and only through the CLI). `staged.md` is the staging file and is appended to during propagation. If a plan turns out to be unimplementable, the agent stops, notifies the user, and the user must re-plan the whole task with the agent (the status goes back to `planning` — `laaw task status <id> planning`). When the re-planned task is approved again, the agent reports its dependent tasks so the user can check the new plan still satisfies them.
@@ -238,10 +239,20 @@ If the project has existing code that needs detailed module-level context beyond
    Move the `staged.md` content into the context files.
 ```
 
+### Trivial change (off-ledger)
+
+```
+The `trivial-change` skill: checklist → stated plan → implement → validate →
+propagate only if project state changed. No record, no task folder, no plan
+file, no gates. Any fired disqualifier, or a change that grows mid-flight,
+hands off to `plan-task`.
+```
+
 ## Skills
 
 Use the skills installed for this workflow:
 
+- `trivial-change` — the off-ledger lane for small fixes: a checklist with hard disqualifiers, the plan stated in conversation, no record, no task folder, no plan file and no gates; context is written only when project state changed.
 - `plan-task` — register and plan a task (via `laaw task add`), or plan a subtask of an existing supertask; index-first reading is a hard precondition, reads `task-template.md` before writing the plan; decides simple vs supertask.
 - `implement-task` — check dependencies, read context, implement step-by-step with progress notes, record notes by tag, handle cancellation and resumption, run validations.
 - `bootstrap-project` — for a new project: ground questions in file tree + manifest, interview the user in batches, write high-level context to `.laaw/context/`, optionally register a roadmap of `not-planned` tasks. Detailed code reading is deferred to `gather-context`.
