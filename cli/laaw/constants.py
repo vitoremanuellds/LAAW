@@ -62,7 +62,7 @@ SLASH = "/"
 COMMAND_TASK = "task"
 TASK_ADD_HELP = "create a new task"
 TASK_EDIT_HELP = "edit an existing task"
-TASK_DELETE_HELP = "delete a cancelled task"
+TASK_DELETE_HELP = "delete a cancelled or done task"
 COMMAND_TASKS = "tasks"
 TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta/ records"
 TASKS_LIST_HELP = "print the task tree to stdout (narrowed to <id> and its subtree when given)"
@@ -99,8 +99,9 @@ PARENT_NOT_SUPERTASK_MSG = "parent is not a supertask: {parent}"
 PARENT_NOT_PLANNED_MSG = "parent must be planned before adding subtasks: {parent}"
 CANNOT_DEMOTE_MSG = "cannot demote to simple: has {count} subtask(s)"
 DEP_NOT_PRESENT_MSG = "dependency not present: {dep}"
-NOT_CANCELLED_MSG = "task is not cancelled: {task_id} (status={status})"
+NOT_DELETABLE_MSG = "task is not deletable: {task_id} (status={status})"
 STILL_DEPENDENT_MSG = "still depended on by: {ids}"
+SUPERTASK_HAS_SUBTASKS_MSG = "supertask has subtask records:\n       {ids}\n       (delete them first)"
 
 # Ledger folder/file names.
 RECORDS_FOLDER = "records"
@@ -154,9 +155,28 @@ AUTO_PUSH_SKIPPED_MSG = "skipped sync push: {path} not found"
 COMMAND_STATUS = "status"
 TASK_STATUS_HELP = "set a task's status"
 ARG_STATUS = "status"
-STATUSES = (DEFAULT_STATUS, "planning", "in-progress", "propagating-context", DONE_STATUS, CANCELLED_STATUS)
+PLANNING_STATUS = "planning"
+IN_PROGRESS_STATUS = "in-progress"
+PROPAGATING_STATUS = "propagating-context"
+STATUSES = (DEFAULT_STATUS, PLANNING_STATUS, IN_PROGRESS_STATUS, PROPAGATING_STATUS, DONE_STATUS, CANCELLED_STATUS)
+
+# Allowed status transitions: a status may only move along these edges.
+# `done` and `cancelled` are terminal; `not-planned` is initial-only — minted by
+# `task add`, never a target of a status change.
+ALLOWED_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    DEFAULT_STATUS: (PLANNING_STATUS, CANCELLED_STATUS),
+    PLANNING_STATUS: (IN_PROGRESS_STATUS, CANCELLED_STATUS),
+    IN_PROGRESS_STATUS: (PLANNING_STATUS, PROPAGATING_STATUS, CANCELLED_STATUS),
+    PROPAGATING_STATUS: (PLANNING_STATUS, IN_PROGRESS_STATUS, DONE_STATUS, CANCELLED_STATUS),
+    DONE_STATUS: (),
+    CANCELLED_STATUS: (),
+}
+
 STATUS_SET_MSG = "status of {id} -> {status}"
 INVALID_STATUS_MSG = "invalid status: {status} (expected one of: {statuses})"
+INVALID_TRANSITION_MSG = "invalid transition: {source} \u2192 {target}"
+UNKNOWN_STATUS_MSG = "record has an unknown status: {task_id} (status={status})"
+DEPS_NOT_DONE_MSG = "dependencies not done: {ids}"
 
 # sync tasks: push/pull against the central repo.
 COMMAND_SYNC_TASKS = "tasks"

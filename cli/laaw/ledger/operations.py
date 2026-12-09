@@ -9,8 +9,10 @@ Errors are `sys.exit("error: …")`.
 from __future__ import annotations
 
 import sys
+from typing import NoReturn
 
 from ..constants import (
+    ALLOWED_TRANSITIONS,
     CANCELLED_STATUS,
     CANNOT_DEMOTE_MSG,
     COMMA_SPACE,
@@ -18,14 +20,18 @@ from ..constants import (
     DEFAULT_STATUS,
     DEFAULT_TYPE,
     DELETED_TASK_MSG,
+    DEPS_NOT_DONE_MSG,
     DEP_NOT_PRESENT_MSG,
     DONE_STATUS,
     EMPTY,
     ERROR_PREFIX,
     FOLDER_SEP,
     INVALID_STATUS_MSG,
-    NOT_CANCELLED_MSG,
+    INVALID_TRANSITION_MSG,
+    IN_PROGRESS_STATUS,
+    NOT_DELETABLE_MSG,
     NOT_FOUND_MSG,
+    UNKNOWN_STATUS_MSG,
     NOTES_FILE,
     NOTES_TEMPLATE,
     PARENT_NOT_PLANNED_MSG,
@@ -34,6 +40,7 @@ from ..constants import (
     STATUSES,
     STILL_DEPENDENT_MSG,
     SUBTASKS_FILE,
+    SUPERTASK_HAS_SUBTASKS_MSG,
     SUPERTASK_TYPE,
     UPDATED_TASK_MSG,
 )
@@ -42,7 +49,8 @@ from .render import task_entry
 from .storage import TaskStore
 
 
-def _fail(message: str) -> None:
+def _fail(message: str) -> NoReturn:
+    """Exit 1 with a prefixed error. Never returns, so callers stay narrowed."""
     sys.exit(ERROR_PREFIX.format(message=message))
 
 
@@ -52,7 +60,6 @@ def get(store: TaskStore, task_id: str) -> TaskRecord:
         return store.get(task_id)
     except KeyError:
         _fail(NOT_FOUND_MSG.format(task_id=task_id))
-        raise AssertionError("unreachable")
 
 
 def is_planned(store: TaskStore, task_id: str) -> bool:
@@ -161,15 +168,19 @@ def edit_task(
 
 
 def delete_task(store: TaskStore, task_id: str) -> None:
-    """Buffer deletion of a cancelled task's record (+ working folder)."""
+    """Buffer deletion of a cancelled or done task's record (+ working folder)."""
     record = get(store, task_id)
-    if record.status != CANCELLED_STATUS:
-        _fail(NOT_CANCELLED_MSG.format(task_id=task_id, status=record.status))
+    if record.status not in (CANCELLED_STATUS, DONE_STATUS):
+        _fail(NOT_DELETABLE_MSG.format(task_id=task_id, status=record.status))
     dependents = [r for r in store.all_records() if task_id in r.dependencies]
     live = [r for r in dependents if r.status not in (DONE_STATUS, CANCELLED_STATUS)]
     if live:
         ids = COMMA_SPACE.join(r.id for r in live)
         _fail(STILL_DEPENDENT_MSG.format(ids=ids))
+    children = store.children_of(record.id)
+    if children:
+        ids = COMMA_SPACE.join(r.id for r in children)
+        _fail(SUPERTASK_HAS_SUBTASKS_MSG.format(ids=ids))
     folder = store.planned_folder(record)
     if folder.is_dir():
         store.delete_folder(folder)
@@ -178,8 +189,24 @@ def delete_task(store: TaskStore, task_id: str) -> None:
     print(DELETED_TASK_MSG.format(record=record.folder))
 
 
+def _require_deps_done(store: TaskStore, record: TaskRecord) -> None:
+    """Refuse to start a task while any dependency is not `done`.
+
+    A dependency whose record is gone counts as not done: the gate can never be
+    satisfied, and starting anyway would run work against an unverified blocker.
+    """
+    by_id = {r.id: r for r in store.all_records()}
+    pending = [
+        dep
+        for dep in record.dependencies
+        if by_id.get(dep) is None or by_id[dep].status != DONE_STATUS
+    ]
+    if pending:
+        _fail(DEPS_NOT_DONE_MSG.format(ids=COMMA_SPACE.join(pending)))
+
+
 def set_status(store: TaskStore, task_id: str, status: str) -> TaskRecord:
-    """Set a task's status (ID, name, deps untouched)."""
+    """Move a task along an allowed transition (ID, name, deps untouched)."""
     if status not in STATUSES:
         _fail(
             INVALID_STATUS_MSG.format(
@@ -187,6 +214,13 @@ def set_status(store: TaskStore, task_id: str, status: str) -> TaskRecord:
             )
         )
     record = get(store, task_id)
+    allowed = ALLOWED_TRANSITIONS.get(record.status)
+    if allowed is None:
+        _fail(UNKNOWN_STATUS_MSG.format(task_id=record.id, status=record.status))
+    if status not in allowed:
+        _fail(INVALID_TRANSITION_MSG.format(source=record.status, target=status))
+    if status == IN_PROGRESS_STATUS:
+        _require_deps_done(store, record)
     record.status = status
     store.write_record(record)
     print(STATUS_SET_MSG.format(id=record.id, status=status))
