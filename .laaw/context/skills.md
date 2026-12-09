@@ -1,11 +1,23 @@
 # Skills
 
 ## Resume
-- Covers: the five LAAW skills — core task-loop skills (plan-task, implement-task, propagate-context) and optional bootstrap/gather-context.
+- Covers: the six LAAW skills — the off-ledger fast lane (trivial-change), core task-loop skills (plan-task, implement-task, propagate-context), and optional bootstrap/gather-context.
 - Entry points: `skills/<name>/SKILL.md` (canonical), synced to `.agents/skills/`; each starts by reading `.laaw/workflow/workflow.md`.
-- State: current — skills describe the flat `records/` ledger model (`YY-MM-DD-HHMM` IDs, `{id}__{slug}` folders); hardened preconditions in force (index-first, template reading, staged-vs-direct prevention/recovery, source-of-truth).
+- State: current — six skills, including the fast lane that bypasses the ledger; they describe the flat `records/` model (`YY-MM-DD-HHMM` IDs, `{id}__{slug}` folders); hardened preconditions in force (index-first, template reading, staged-vs-direct prevention/recovery, source-of-truth).
 
-LAAW ships five skills under `skills/`, synced into a project with `laaw sync skills <path>` (or `laaw setup <path>`; e.g. `<project>/.agents/skills` or `~/.agents/skills`). Every skill starts by reading `.laaw/workflow/workflow.md` if not yet read this session. All write only to `.laaw/` and stop at a human gate. A skill folder can hold auxiliary files beyond `SKILL.md` (e.g. `plan-task/task-template.md`), read on demand when the skill fires.
+LAAW ships six skills under `skills/`, synced into a project with `laaw sync skills <path>` (or `laaw setup <path>`; e.g. `<project>/.agents/skills` or `~/.agents/skills`). Every skill starts by reading `.laaw/workflow/workflow.md` if not yet read this session. The loop and optional skills write only to `.laaw/` and stop at a human gate; the fast lane writes to `.laaw/context/` only when project state changed and stops at no gate. A skill folder can hold auxiliary files beyond `SKILL.md` (e.g. `plan-task/task-template.md`), read on demand when the skill fires.
+
+Fast lane (off-ledger — bypasses the task loop):
+
+## trivial-change
+
+Used when a change is small enough to skip the ledger and the gates: a typo, a rename, a one-line fix, a doc touch-up.
+
+- Runs a 6-item checklist and a 5-item disqualifier list, and **names the result in its reply**; any failed item or fired disqualifier hands off to `plan-task`.
+- Off-ledger by design: no record, no task folder, no plan file, no gates — the plan is stated in conversation.
+- Stays inside the stated files; a change that grows mid-flight (a fourth file, a fix round) stops and hands off rather than finishing in the lane.
+- Writes to `.laaw/context/` only when project state changed, following `propagate-context`'s rules; otherwise it reports "nothing to propagate".
+- Closes with a report: what changed, files touched, the verification run, and whether context was updated.
 
 Core (part of the task loop):
 

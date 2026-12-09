@@ -3,7 +3,7 @@
 ## Resume
 - Covers: summary of `workflow.md`'s mechanisms — flat record-model ledger (`records/` folder, timestamp IDs), generated views, task loop, statuses, context-file structure, sizing.
 - Entry points: `workflow/workflow.md` (source of truth; always read in full), the Loops and Rules sections within it.
-- State: current — flat `records/` ledger with `YY-MM-DD-HHMM` IDs; record model (register = record only, plan = working folder); judgment-based splitting; includes the Resume-block context spec and the hardened preconditions.
+- State: current — flat `records/` ledger with `YY-MM-DD-HHMM` IDs; record model (register = record only, plan = working folder); judgment-based splitting; includes the Resume-block context spec, the hardened preconditions, and the off-ledger fast lane.
 
 Summary of the mechanisms in `workflow.md` (source of truth; always read in full). LAAW organizes agent work as a per-task loop with human gates.
 
@@ -34,6 +34,8 @@ Summary of the mechanisms in `workflow.md` (source of truth; always read in full
 3. **PROPAGATE CONTEXT** — gather from `notes.md` (context-updates, api, decisions, conventions) and the actual code changes — **the only sources of truth; never conversation memory**. Reads the context index first. Writes back with an unmissable kind dispatch: subtask → the supertask's `staged.md` only (never to `.laaw/context/`); simple task → the context files. A prevention check confirms the kind before writing; a recovery procedure routes any subtask context already written into context files through final propagation. Present to the user; only explicit approval sets status `done` (via `laaw task status` — which auto-pushes the ledger when a central-repo pointer exists).
 
 The PLAN step also carries two hard preconditions: **index-first** — read `.laaw/context/_index.md` before any other context or codebase file — and **template reading** — read the skill's `task-template.md` before writing the plan.
+
+Off-ledger: a change passing the `trivial-change` skill's checklist bypasses the loop entirely — no record, no task folder, no plan file, no gates; the plan is stated in conversation and context is written only when project state changed. Any fired disqualifier, or a change that grows mid-flight, hands off to the loop.
 
 ## Context files structure
 
