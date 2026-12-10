@@ -77,6 +77,27 @@ class CliTests(unittest.TestCase):
             finally:
                 os.chdir(str(orig_cwd))
 
+    def test_given_task_delete_when_run_then_view_no_longer_lists_the_task(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            (target / ".laaw" / "tasks").mkdir(parents=True)
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                run(["task", "add", "Doomed Task"])
+                record_file = next((target / ".laaw" / "tasks" / "records").glob("*.json"))
+                task_id = json.loads(record_file.read_text())["id"]
+                self.assertIn(task_id, (target / ".laaw" / "tasks" / "_tasks.md").read_text())
+                # Act
+                run(["task", "status", task_id, "cancelled"])
+                run(["task", "delete", task_id])
+                view = (target / ".laaw" / "tasks" / "_tasks.md").read_text()
+            finally:
+                os.chdir(str(orig_cwd))
+        # Assert
+        self.assertNotIn(task_id, view)
+
     def test_given_task_add_under_unplanned_parent_when_run_then_exits_with_planned_error(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:

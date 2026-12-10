@@ -29,6 +29,7 @@ def handle(args: argparse.Namespace) -> None:
         _edit(store, TaskEditArgs.from_namespace(args))
     elif action == "delete":
         delete_task(store, TaskDeleteArgs.from_namespace(args).task_id)
+        render_views(store)  # the deleted row must not linger in _tasks.md
     elif action == COMMAND_STATUS:
         _status(store, TaskStatusArgs.from_namespace(args))
     else:  # argparse enforces the required action; unreachable
