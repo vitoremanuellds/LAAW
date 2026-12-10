@@ -258,10 +258,27 @@ After executing a tool call, briefly explain:
 
 ### Bash command readability
 
-- One command per line, so each step is visible for approval.
-- Chain with `&&` or `||` by ending the line with the operator, then continuing on the next line prefixed with `\\`.
-- Split a single command's arguments across lines with `\\` too.
+- One command per line, so each step is legible in an approval prompt.
+- Chain with the operator at the END of the line, next command on the following line. No backslash needed.
+- Never start a line with `&&`, `||`, or `|` — that is a syntax error, not just bad style.
+- Use `\\` only to split one command's own arguments across lines.
 - Never pack unrelated commands onto one line with `;`.
+
+Good:
+
+```
+laaw task status 26-12-10-1905 planning &&
+laaw doctor
+```
+
+Not — one unreadable line, and not with the operator leading:
+
+```
+laaw task status 26-12-10-1905 planning && laaw doctor
+
+laaw task status 26-12-10-1905 planning
+&& laaw doctor
+```
 """
 AGENTS_MD_SECTION = f"{AGENTS_MD_BEGIN}{NEWLINE}{AGENTS_MD_CONTENT}{NEWLINE}{AGENTS_MD_END}{NEWLINE}"
 AGENTS_MD_CREATED_MSG = "created {path} with the LAAW section"
