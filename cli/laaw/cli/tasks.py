@@ -32,6 +32,6 @@ def _list(parsed: TasksListArgs) -> None:
     records = store.all_records()
     if parsed.task_id is not None:
         get(store, parsed.task_id)  # exits with an error when the ID is unknown
-    tree = task_tree(records, focus_id=parsed.task_id)
+    tree = task_tree(records, focus_id=parsed.task_id, include_finished=parsed.all_tasks)
     if tree:
         print(tree)

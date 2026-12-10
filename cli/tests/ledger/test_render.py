@@ -119,6 +119,67 @@ class TaskTreeTests(unittest.TestCase):
         self.assertIn("  ### 25-01-15-1431 · Child", result)
         self.assertNotIn("Other", result)
 
+    def test_given_finished_tasks_when_tree_then_hidden_by_default(self) -> None:
+        finished = _make_record(id="25-01-15-1430", status="done", name="Finished")
+        abandoned = _make_record(id="25-01-15-1431", status="cancelled", name="Abandoned")
+        live = _make_record(id="25-01-15-1432", name="Live")
+        result = task_tree([finished, abandoned, live])
+        self.assertIn("## 25-01-15-1432 · Live", result)
+        self.assertNotIn("Finished", result)
+        self.assertNotIn("Abandoned", result)
+
+    def test_given_include_finished_when_tree_then_every_status_prints(self) -> None:
+        finished = _make_record(id="25-01-15-1430", status="done", name="Finished")
+        abandoned = _make_record(id="25-01-15-1431", status="cancelled", name="Abandoned")
+        live = _make_record(id="25-01-15-1432", name="Live")
+        result = task_tree([finished, abandoned, live], include_finished=True)
+        self.assertIn("## 25-01-15-1430 · Finished", result)
+        self.assertIn("## 25-01-15-1431 · Abandoned", result)
+        self.assertIn("## 25-01-15-1432 · Live", result)
+
+    def test_given_finished_supertask_with_live_child_when_tree_then_parent_kept(self) -> None:
+        # Arrange — the finished parent stays so the live subtask keeps its place.
+        parent = _make_record(id="25-01-15-1430", status="done", name="Parent", type="supertask")
+        live_child = _make_record(id="25-01-15-1431", name="Live", parent=parent.id)
+        done_child = _make_record(id="25-01-15-1432", status="done", name="Finished", parent=parent.id)
+        # Act
+        result = task_tree([parent, live_child, done_child])
+        # Assert
+        self.assertIn("## 25-01-15-1430 · Parent", result)
+        self.assertIn("  ### 25-01-15-1431 · Live", result)
+        self.assertNotIn("Finished", result)
+
+    def test_given_kept_ancestor_when_tree_then_folder_path_is_still_full(self) -> None:
+        # Arrange
+        parent = _make_record(id="25-01-15-1430", status="cancelled", name="Parent", type="supertask")
+        child = _make_record(id="25-01-15-1431", name="Live", parent=parent.id)
+        # Act
+        result = task_tree([child, parent])
+        # Assert
+        self.assertIn(
+            f"  - **Folder**: `25-01-15-1430{FOLDER_SEP}parent/25-01-15-1431{FOLDER_SEP}live`",
+            result,
+        )
+
+    def test_given_finished_supertask_with_only_finished_children_when_tree_then_subtree_hidden(self) -> None:
+        # Arrange
+        parent = _make_record(id="25-01-15-1430", status="done", name="Parent", type="supertask")
+        child = _make_record(id="25-01-15-1431", status="cancelled", name="Child", parent=parent.id)
+        # Act
+        result = task_tree([child, parent])
+        # Assert
+        self.assertEqual(result, "")
+
+    def test_given_focus_on_finished_task_when_tree_then_it_still_prints(self) -> None:
+        # Arrange — naming an ID is an explicit request, so status does not hide it.
+        finished = _make_record(id="25-01-15-1430", status="done", name="Finished")
+        live = _make_record(id="25-01-15-1431", name="Live")
+        # Act
+        result = task_tree([finished, live], focus_id=finished.id)
+        # Assert
+        self.assertIn("## 25-01-15-1430 · Finished", result)
+        self.assertNotIn("Live", result)
+
     def test_given_nested_when_tree_then_folder_paths_are_full(self) -> None:
         grandchild = _make_record(id="25-01-15-1432", name="Grand", parent="25-01-15-1431")
         child = _make_record(id="25-01-15-1431", name="Child", parent="25-01-15-1430")

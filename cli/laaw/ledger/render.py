@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..constants import (
     COMMA_SPACE,
     EMPTY,
+    FINISHED_STATUSES,
     FOLDER_SEP,
     NEWLINE,
     SUBTASKS_FILE,
@@ -52,7 +53,7 @@ def task_list(records: list[TaskRecord], parent_folder: str | None = None, inclu
     return heading + NEWLINE + NEWLINE + (NEWLINE + NEWLINE).join(blocks) + NEWLINE
 
 
-def task_tree(records: list[TaskRecord], focus_id: str | None = None) -> str:
+def task_tree(records: list[TaskRecord], focus_id: str | None = None, include_finished: bool = False) -> str:
     """Return the stdout tree: nested markdown blocks, one per task.
 
     Top-level blocks use `##` headings; descendants are the same block
@@ -62,11 +63,17 @@ def task_tree(records: list[TaskRecord], focus_id: str | None = None) -> str:
     `focus_id` narrows the tree to that record and its descendants (the
     focused record renders at top level); when omitted, the full forest
     of top-level tasks renders.
+
+    Only live work prints by default: `done` and `cancelled` records are
+    hidden, and a finished supertask is kept while any descendant is live,
+    so an active subtask never loses its parent. `include_finished`
+    widens the tree back to every record.
     """
+    shown = _visible_records(records, focus_id, include_finished)
     by_parent: dict[str | None, list[TaskRecord]] = {}
-    for record in sorted(records, key=lambda r: r.id):
+    for record in sorted(shown, key=lambda r: r.id):
         by_parent.setdefault(record.parent, []).append(record)
-    by_id = {record.id: record for record in records}
+    by_id = {record.id: record for record in shown}
 
     roots: list[TaskRecord]
     if focus_id is None:
@@ -101,6 +108,39 @@ def task_tree(records: list[TaskRecord], focus_id: str | None = None) -> str:
 
     blocks = [block(root, 0) for root in roots]
     return NEWLINE.join(blocks)
+
+
+def _visible_records(
+    records: list[TaskRecord], focus_id: str | None, include_finished: bool
+) -> list[TaskRecord]:
+    """The records the tree prints, in the order they were given.
+
+    Live work plus the ancestors that hold it up; a focused record is
+    printed even when its own status would filter it out.
+    """
+    if include_finished:
+        return records
+    by_id = {record.id: record for record in records}
+    keep: set[str] = set()
+    for record in records:
+        if record.status not in FINISHED_STATUSES:
+            keep.add(record.id)
+            _keep_ancestors(record.parent, by_id, keep)
+    if focus_id is not None:
+        keep.add(focus_id)
+        _keep_ancestors(focus_id, by_id, keep)
+    return [record for record in records if record.id in keep]
+
+
+def _keep_ancestors(start: str | None, by_id: dict[str, TaskRecord], keep: set[str]) -> None:
+    """Add every ancestor of `start`, stopping once one is already kept."""
+    current = start
+    while current is not None:
+        if current in keep:
+            return
+        keep.add(current)
+        parent = by_id.get(current)
+        current = parent.parent if parent is not None else None
 
 
 def render_views(store: TaskStore) -> None:

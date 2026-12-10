@@ -136,6 +136,15 @@ class TasksAndSetupConversionsTests(unittest.TestCase):
         self.assertEqual(with_id.task_id, "ID")
         self.assertIsNone(without_id.task_id)
 
+    def test_tasks_list_all_flag_defaults_off_and_widens(self) -> None:
+        # Arrange / Act
+        default = TasksListArgs.from_namespace(parse(["tasks", "list"]))
+        widened = TasksListArgs.from_namespace(parse(["tasks", "list", "--all"]))
+
+        # Assert
+        self.assertFalse(default.all_tasks)
+        self.assertTrue(widened.all_tasks)
+
     def test_setup_reads_all_options(self) -> None:
         # Arrange
         args = parse(

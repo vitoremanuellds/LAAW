@@ -65,7 +65,9 @@ TASK_EDIT_HELP = "edit an existing task"
 TASK_DELETE_HELP = "delete a cancelled or done task"
 COMMAND_TASKS = "tasks"
 TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta/ records"
-TASKS_LIST_HELP = "print the task tree to stdout (narrowed to <id> and its subtree when given)"
+TASKS_LIST_HELP = "print the task tree to stdout (live tasks only; narrowed to <id> and its subtree when given)"
+TASKS_LIST_ALL_HELP = "include done and cancelled tasks"
+ARG_ALL = "all"
 
 # Doctor command: a read-only ledger integrity check.
 COMMAND_DOCTOR = "doctor"
@@ -166,6 +168,9 @@ PLANNING_STATUS = "planning"
 IN_PROGRESS_STATUS = "in-progress"
 PROPAGATING_STATUS = "propagating-context"
 STATUSES = (DEFAULT_STATUS, PLANNING_STATUS, IN_PROGRESS_STATUS, PROPAGATING_STATUS, DONE_STATUS, CANCELLED_STATUS)
+# The two terminal statuses: live work is everything else. `tasks list` shows the
+# live ones by default and widens to the full set with --all.
+FINISHED_STATUSES = (DONE_STATUS, CANCELLED_STATUS)
 
 # Allowed status transitions: a status may only move along these edges.
 # `done` and `cancelled` are terminal; `not-planned` is initial-only — minted by

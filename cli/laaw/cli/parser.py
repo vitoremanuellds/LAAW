@@ -8,6 +8,7 @@ from ..constants import (
     ADD_DEP_HELP,
     ARG_ACTION,
     ARG_ADD_DEP,
+    ARG_ALL,
     ARG_COMMAND,
     ARG_DEPS,
     ARG_DESCRIPTION,
@@ -66,6 +67,7 @@ from ..constants import (
     TASK_EDIT_HELP,
     TASK_STATUS_HELP,
     TASKS_DIR_HELP,
+    TASKS_LIST_ALL_HELP,
     TASKS_LIST_HELP,
     TASKS_RENDER_HELP,
     TASKS_REPO_HELP,
@@ -156,6 +158,13 @@ def build_parser() -> argparse.ArgumentParser:
     tasks_sub.add_parser("render", help=TASKS_RENDER_HELP)
     p_list = tasks_sub.add_parser("list", help=TASKS_LIST_HELP)
     p_list.add_argument("id", nargs=NARGS_OPTIONAL, default=None, help=ID_HELP)
+    p_list.add_argument(
+        f"--{ARG_ALL}",
+        dest="all_tasks",
+        action=STORE_TRUE,
+        default=False,
+        help=TASKS_LIST_ALL_HELP,
+    )
 
     # doctor takes no arguments: it checks the whole ledger and reports.
     sub.add_parser(COMMAND_DOCTOR, help=DOCTOR_HELP)

@@ -152,13 +152,17 @@ class TaskStatusArgs:
 
 @dataclass(frozen=True)
 class TasksListArgs:
-    """`laaw tasks list [id]`."""
+    """`laaw tasks list [id] [--all]`."""
 
     task_id: str | None
+    all_tasks: bool = False
 
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> TasksListArgs:
-        return TasksListArgs(task_id=_optional_string(args, "id"))
+        return TasksListArgs(
+            task_id=_optional_string(args, "id"),
+            all_tasks=_flag(args, "all_tasks"),
+        )
 
 
 @dataclass(frozen=True)
