@@ -30,4 +30,11 @@ After executing a tool call, briefly explain:
 - Use tool results to determine the next action rather than blindly following the original plan.
 - Avoid repeating information already communicated.
 
+### Bash command readability
+
+- One command per line, so each step is visible for approval.
+- Chain with `&&` or `||` by ending the line with the operator, then continuing on the next line prefixed with `\`.
+- Split a single command's arguments across lines with `\` too.
+- Never pack unrelated commands onto one line with `;`.
+
 <!-- laaw:end -->

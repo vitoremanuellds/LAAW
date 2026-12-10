@@ -255,6 +255,13 @@ After executing a tool call, briefly explain:
 - If a tool fails or returns unexpected results, explain the issue before deciding how to proceed.
 - Use tool results to determine the next action rather than blindly following the original plan.
 - Avoid repeating information already communicated.
+
+### Bash command readability
+
+- One command per line, so each step is visible for approval.
+- Chain with `&&` or `||` by ending the line with the operator, then continuing on the next line prefixed with `\\`.
+- Split a single command's arguments across lines with `\\` too.
+- Never pack unrelated commands onto one line with `;`.
 """
 AGENTS_MD_SECTION = f"{AGENTS_MD_BEGIN}{NEWLINE}{AGENTS_MD_CONTENT}{NEWLINE}{AGENTS_MD_END}{NEWLINE}"
 AGENTS_MD_CREATED_MSG = "created {path} with the LAAW section"
