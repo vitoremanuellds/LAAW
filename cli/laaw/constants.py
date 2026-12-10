@@ -67,6 +67,13 @@ COMMAND_TASKS = "tasks"
 TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from meta/ records"
 TASKS_LIST_HELP = "print the task tree to stdout (narrowed to <id> and its subtree when given)"
 
+# Doctor command: a read-only ledger integrity check.
+COMMAND_DOCTOR = "doctor"
+DOCTOR_HELP = "check the ledger for integrity problems (read-only; never repairs)"
+DOCTOR_CLEAN_MSG = "doctor: no findings"
+DOCTOR_FOUND_MSG = "doctor: {count} finding(s)"
+DOCTOR_FINDING_MSG = "  - {finding}"
+
 # Task argument names.
 ARG_ID = "id"
 ARG_NAME = "name"

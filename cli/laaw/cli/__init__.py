@@ -15,6 +15,10 @@ Subcommands:
   task add|edit|delete|status  Manage the task ledger.
   tasks <render|list>   Regenerate the generated views, or print the task
                         tree to stdout.
+  doctor                Check the ledger for integrity problems (read-only):
+                        stale views, drifted or missing folders, orphan or
+                        unplanned parents, record filenames that disagree with
+                        their id. Reports one line per finding and exits 1.
   setup [project]       Bootstrap a project: workflow files, skills,
                         AGENTS.md marker section, .laaw/config.json pointer,
                         central-repo project folder (created if needed).
@@ -24,9 +28,15 @@ Subcommands:
 
 from __future__ import annotations
 
-from ..constants import COMMAND_SETUP, COMMAND_SYNC, COMMAND_TASK, COMMAND_TASKS
+from ..constants import (
+    COMMAND_DOCTOR,
+    COMMAND_SETUP,
+    COMMAND_SYNC,
+    COMMAND_TASK,
+    COMMAND_TASKS,
+)
 from ..paths import checkout_root
-from . import setup, sync, task, tasks
+from . import doctor, setup, sync, task, tasks
 from .parser import build_parser
 from .types import command_of
 
@@ -47,5 +57,7 @@ def run(argv: list[str] | None = None) -> None:
         task.handle(args)
     elif command == COMMAND_TASKS:
         tasks.handle(args)
+    elif command == COMMAND_DOCTOR:
+        doctor.handle()
     elif command == COMMAND_SETUP:
         setup.handle(args, checkout)

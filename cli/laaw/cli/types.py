@@ -36,7 +36,7 @@ def _expanded_path(args: argparse.Namespace, name: str) -> Path:
 
 
 def command_of(args: argparse.Namespace) -> str:
-    """The top-level command chosen on the `laaw` parser (sync, task, tasks, setup)."""
+    """The top-level command chosen on the `laaw` parser (sync, task, tasks, doctor, setup)."""
     value: str = getattr(args, "command")
     return value
 

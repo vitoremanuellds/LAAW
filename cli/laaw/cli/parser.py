@@ -25,6 +25,7 @@ from ..constants import (
     ARG_TASKS_REPO,
     ARG_TYPE,
     ARG_WORKFLOW,
+    COMMAND_DOCTOR,
     COMMAND_PULL,
     COMMAND_PUSH,
     COMMAND_SETUP,
@@ -38,6 +39,7 @@ from ..constants import (
     DEFAULT_CURRENT_DIR,
     DEPS_HELP,
     DESC_HELP,
+    DOCTOR_HELP,
     EMPTY,
     FORCE_HELP,
     ID_HELP,
@@ -154,6 +156,9 @@ def build_parser() -> argparse.ArgumentParser:
     tasks_sub.add_parser("render", help=TASKS_RENDER_HELP)
     p_list = tasks_sub.add_parser("list", help=TASKS_LIST_HELP)
     p_list.add_argument("id", nargs=NARGS_OPTIONAL, default=None, help=ID_HELP)
+
+    # doctor takes no arguments: it checks the whole ledger and reports.
+    sub.add_parser(COMMAND_DOCTOR, help=DOCTOR_HELP)
 
     # sync tasks: push/pull against the central repo
     p_sync_tasks = sync_sub.add_parser(COMMAND_SYNC_TASKS, help=SYNC_TASKS_HELP)
