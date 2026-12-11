@@ -35,8 +35,7 @@ def handle(args: argparse.Namespace) -> None:
     else:  # argparse enforces the required action; unreachable
         raise AssertionError(f"unhandled task action: {action}")
     store.flush()
-    if action == COMMAND_STATUS:
-        auto_push(Path().resolve())
+    auto_push(Path().resolve())
 
 
 def _add(store: TaskStore, parsed: TaskAddArgs) -> None:

@@ -289,6 +289,67 @@ class CliTaskStatusTests(unittest.TestCase):
             finally:
                 os.chdir(str(orig_cwd))
 
+    def _push_target(self, tmp: str) -> tuple[Path, Path, str]:
+        """A target wired to a central repo, with one seeded task."""
+        target = Path(tmp)
+        tasks = self._setup(tmp)
+        central = Path(tmp) / "central"
+        central.mkdir()
+        (target / ".laaw" / "config.json").write_text(
+            json.dumps({"central_repo": str(central), "project": "proj"})
+        )
+        store = TaskStore(tasks)
+        task_id = add_task(store, "Demo").id
+        store.flush()
+        return target, central, task_id
+
+    def _pushed(self, central: Path, task_id: str) -> Path:
+        return central / "proj" / "tasks" / "records" / f"{task_id}.json"
+
+    def test_given_pointer_when_task_add_then_auto_push(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target, central, _ = self._push_target(tmp)
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                run(["task", "add", "Fresh"])
+                # Assert
+                pushed = list((central / "proj" / "tasks" / "records").glob("*.json"))
+                self.assertEqual(len(pushed), 2)
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_pointer_when_task_edit_then_auto_push(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target, central, task_id = self._push_target(tmp)
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                run(["task", "edit", task_id, "--description", "edited"])
+                # Assert
+                self.assertIn("edited", self._pushed(central, task_id).read_text())
+            finally:
+                os.chdir(str(orig_cwd))
+
+    def test_given_pointer_when_task_delete_then_auto_push(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as tmp:
+            target, central, task_id = self._push_target(tmp)
+            orig_cwd = Path.cwd()
+            os.chdir(str(target))
+            try:
+                # Act
+                run(["task", "status", task_id, "cancelled"])
+                run(["task", "delete", task_id])
+                # Assert
+                self.assertFalse(self._pushed(central, task_id).exists())
+            finally:
+                os.chdir(str(orig_cwd))
+
     def test_given_invalid_status_when_task_status_then_exits(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory() as tmp:
