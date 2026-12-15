@@ -13,10 +13,8 @@ from laaw.constants import (
     CONFIG_FILE,
     DOT_LAAW_DIR,
     TASKS_FOLDER,
-    TASKS_INDEX_FILE,
     WORKFLOW_FOLDER,
 )
-from laaw.ledger.storage import TaskStore
 from laaw.paths import CheckoutRoot
 from laaw.setup.setup import run_setup
 
@@ -45,8 +43,9 @@ class SetupTest(unittest.TestCase):
             run_setup(paths, target, tasks_repo=str(central), prompt=lambda q: "myproj")
 
             self.assertTrue((target / DOT_LAAW_DIR / WORKFLOW_FOLDER / "workflow.md").is_file())
-            self.assertTrue((target / DOT_LAAW_DIR / "tasks" / TASKS_INDEX_FILE).is_file())
-            self.assertTrue((target / DOT_LAAW_DIR / "context" / "_index.md").is_file())
+            self.assertTrue((target / DOT_LAAW_DIR / TASKS_FOLDER).is_dir())
+            self.assertTrue((target / DOT_LAAW_DIR / "notes").is_dir())
+            self.assertTrue((target / ".context" / "_index.md").is_file())
             self.assertTrue((target / ".agents" / "skills" / "demo" / "SKILL.md").is_file())
             self.assertIn(AGENTS_MD_BEGIN, (target / "AGENTS.md").read_text())
             self.assertTrue((central / "myproj" / "tasks").is_dir())
@@ -154,43 +153,6 @@ class SetupTest(unittest.TestCase):
             run_setup(paths, target, prompt=prompt)
 
             self.assertEqual(_read_pointer(target)["project"], "p")
-
-
-class SetupStoreTests(unittest.TestCase):
-    def test_given_store_when_cancel_at_central_then_skeleton_written_config_absent(self) -> None:
-        # Arrange
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            paths = _fake_checkout(root)
-            target = root / "project"
-            target.mkdir()
-            store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
-            # Act: prompt returns empty (cancel at central path)
-            run_setup(paths, target, prompt=lambda q: "", store=store)
-            store.flush()
-            # Assert: skeleton written by workflow sync
-            self.assertTrue((target / DOT_LAAW_DIR / TASKS_FOLDER / TASKS_INDEX_FILE).is_file())
-            self.assertTrue((target / DOT_LAAW_DIR / "context" / "_index.md").is_file())
-            # But config pointer NOT written (cancel before that step)
-            self.assertFalse((target / DOT_LAAW_DIR / CONFIG_FILE).exists())
-
-    def test_given_store_when_full_setup_then_config_written_via_store(self) -> None:
-        # Arrange
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            paths = _fake_checkout(root)
-            target = root / "project"
-            target.mkdir()
-            central = root / "central"
-            store = TaskStore(target / DOT_LAAW_DIR / TASKS_FOLDER)
-            # Act
-            run_setup(paths, target, tasks_repo=str(central), store=store, prompt=lambda q: "myproj")
-            store.flush()
-            # Assert: config pointer written via store
-            self.assertTrue((target / DOT_LAAW_DIR / CONFIG_FILE).is_file())
-            ptr = _read_pointer(target)
-            self.assertEqual(ptr["project"], "myproj")
-            self.assertEqual(Path(ptr["central_repo"]), central)
 
 
 if __name__ == "__main__":

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from ..config import load_config
 from ..constants import (
@@ -15,8 +13,6 @@ from ..constants import (
     CENTRAL_PATH_PROMPT,
     CENTRAL_SKIPPED_MSG,
     CONFIG_FILE,
-    CONFIG_KEY_CENTRAL_REPO,
-    CONFIG_KEY_PROJECT,
     DEFAULT_SKILLS_DEST,
     DOT_LAAW_DIR,
     ERROR_PREFIX,
@@ -40,9 +36,6 @@ from .config_writer import (
     write_config_pointer,
 )
 
-if TYPE_CHECKING:
-    from ..ledger.storage import TaskStore
-
 
 def run_setup(
     checkout_root: CheckoutRoot,
@@ -52,7 +45,6 @@ def run_setup(
     no_agents_md: bool = False,
     tasks_repo: str | None = None,
     tasks_dir: str | None = None,
-    store: TaskStore | None = None,
     prompt: Callable[[str], str] = input,
 ) -> None:
     """Run the full project bootstrap in order.
@@ -70,7 +62,6 @@ def run_setup(
         checkout_root,
         target,
         Path(workflow) if workflow is not None else None,
-        store=store,
     )
     sync_skills(checkout_root.skills_dir, target / (skills or DEFAULT_SKILLS_DEST))
 
@@ -80,14 +71,13 @@ def run_setup(
     else:
         apply_agents_md_section(agents)
 
-    _link_central(target, tasks_repo, tasks_dir, store, prompt)
+    _link_central(target, tasks_repo, tasks_dir, prompt)
 
 
 def _link_central(
     target: Path,
     tasks_repo: str | None,
     tasks_dir: str | None,
-    store: TaskStore | None,
     prompt: Callable[[str], str],
 ) -> None:
     if tasks_repo is not None:
@@ -104,12 +94,7 @@ def _link_central(
     project = _select_project(central, target, tasks_dir, prompt)
     create_project(central, project)
     commit_if_repo(central, project)
-    if store is not None:
-        pointer_path = target / DOT_LAAW_DIR / CONFIG_FILE
-        data = {CONFIG_KEY_CENTRAL_REPO: str(central), CONFIG_KEY_PROJECT: project}
-        store.write_file(pointer_path, json.dumps(data, indent=2) + "\n")
-    else:
-        write_config_pointer(target, central, project)
+    write_config_pointer(target, central, project)
     print(POINTER_WRITTEN_MSG.format(path=target / DOT_LAAW_DIR / CONFIG_FILE))
 
 

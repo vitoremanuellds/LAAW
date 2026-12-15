@@ -1,4 +1,4 @@
-"""Push/pull the task ledger against the central repository."""
+"""Push/pull the task tree against the central repository."""
 
 from __future__ import annotations
 
@@ -6,14 +6,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from ..config import ConfigError, load_config
 from ..constants import (
-    AUTO_PUSH_SKIPPED_MSG,
     CENTRAL_MISSING_MSG,
     CENTRAL_TASKS_MISSING_MSG,
-    CONFIG_FILE,
     DOT_LAAW_DIR,
     ERROR_PREFIX,
     GIT_COMMIT_MSG,
@@ -24,27 +20,19 @@ from ..constants import (
     TASKS_FOLDER,
 )
 
-if TYPE_CHECKING:
-    from ..ledger.storage import TaskStore
-
 
 def push_tasks(
     central_repo: Path,
     project: str,
     base: Path | None = None,
-    store: TaskStore | None = None,
 ) -> None:
     """Replace <central>/<project>/tasks with the local tasks tree.
 
     Push replaces the central copy with the local tree; if the central path
     is a git repo, a commit is made (never a push — the remote is manual).
-    If a store is attached, flushes it first so the pushed tree includes
-    any pending buffered state.
     """
     base_path = Path() if base is None else base
     tasks_dir = base_path / DOT_LAAW_DIR / TASKS_FOLDER
-    if store is not None:
-        store.flush()
     if not central_repo.is_dir():
         _fail(CENTRAL_MISSING_MSG.format(path=central_repo))
     if not tasks_dir.is_dir():
@@ -61,14 +49,12 @@ def pull_tasks(
     central_repo: Path,
     project: str,
     base: Path | None = None,
-    store: TaskStore | None = None,
     force: bool = False,
 ) -> None:
     """Copy <central>/<project>/tasks into the local tasks directory.
 
     Pull errors on a non-empty local tasks directory unless `force` is set,
     in which case the local tree is replaced by the central one.
-    If a store is attached, rebuilds its in-memory state after the replace.
     """
     base_path = Path() if base is None else base
     tasks_dir = base_path / DOT_LAAW_DIR / TASKS_FOLDER
@@ -80,8 +66,6 @@ def pull_tasks(
             _fail(PULL_REFUSED_MSG.format(path=tasks_dir))
         shutil.rmtree(str(tasks_dir))
     shutil.copytree(str(central_tasks), str(tasks_dir), dirs_exist_ok=True)
-    if store is not None:
-        store.load()
     print(PULLED_MSG.format(central=str(central_repo), project=project))
 
 
@@ -114,23 +98,6 @@ def _is_git_repo(central_repo: Path) -> bool:
         text=True,
     )
     return result.returncode == 0 and result.stdout.strip() == "true"
-
-
-def auto_push(base: Path) -> None:
-    """Push the ledger to the central repo after a status change.
-
-    Prints a skip note when no .laaw/config.json points at a central repo.
-    """
-    config_path = base / DOT_LAAW_DIR / CONFIG_FILE
-    if not config_path.is_file():
-        print(AUTO_PUSH_SKIPPED_MSG.format(path=str(config_path)))
-        return
-    try:
-        config = load_config(base)
-    except ConfigError as e:
-        _fail(str(e))
-        raise AssertionError("unreachable")
-    push_tasks(config.central_repo, config.project, base)
 
 
 def _fail(message: str) -> None:

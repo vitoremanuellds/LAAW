@@ -36,13 +36,13 @@ def _expanded_path(args: argparse.Namespace, name: str) -> Path:
 
 
 def command_of(args: argparse.Namespace) -> str:
-    """The top-level command chosen on the `laaw` parser (sync, task, tasks, doctor, setup)."""
+    """The top-level command chosen on the `laaw` parser (sync, setup)."""
     value: str = getattr(args, "command")
     return value
 
 
 def action_of(args: argparse.Namespace) -> str:
-    """The subcommand action within a command family (add, edit, render, …)."""
+    """The subcommand action within a command family (workflow, skills, tasks; push, pull)."""
     value: str = getattr(args, "action")
     return value
 
@@ -79,90 +79,6 @@ class SyncTasksArgs:
     @staticmethod
     def from_namespace(args: argparse.Namespace) -> SyncTasksArgs:
         return SyncTasksArgs(subaction=_string(args, "subaction"), force=_flag(args, "force"))
-
-
-@dataclass(frozen=True)
-class TaskAddArgs:
-    """`laaw task add <name> [options]`."""
-
-    name: str
-    description: str
-    task_type: str
-    deps: tuple[str, ...]
-    parent: str | None
-
-    @staticmethod
-    def from_namespace(args: argparse.Namespace) -> TaskAddArgs:
-        raw_deps = _string(args, "deps") or ""
-        deps = tuple(d.strip() for d in raw_deps.split(",") if d.strip())
-        return TaskAddArgs(
-            name=_string(args, "name"),
-            description=_string(args, "description"),
-            task_type=_string(args, "type"),
-            deps=deps,
-            parent=_optional_string(args, "parent"),
-        )
-
-
-@dataclass(frozen=True)
-class TaskEditArgs:
-    """`laaw task edit <id> [options]`."""
-
-    task_id: str
-    name: str | None
-    description: str | None
-    task_type: str | None
-    add_dep: str | None
-    remove_dep: str | None
-
-    @staticmethod
-    def from_namespace(args: argparse.Namespace) -> TaskEditArgs:
-        return TaskEditArgs(
-            task_id=_string(args, "id"),
-            name=_optional_string(args, "name"),
-            description=_optional_string(args, "description"),
-            task_type=_optional_string(args, "type"),
-            add_dep=_optional_string(args, "add_dep"),
-            remove_dep=_optional_string(args, "remove_dep"),
-        )
-
-
-@dataclass(frozen=True)
-class TaskDeleteArgs:
-    """`laaw task delete <id>`."""
-
-    task_id: str
-
-    @staticmethod
-    def from_namespace(args: argparse.Namespace) -> TaskDeleteArgs:
-        return TaskDeleteArgs(task_id=_string(args, "id"))
-
-
-@dataclass(frozen=True)
-class TaskStatusArgs:
-    """`laaw task status <id> <status>`."""
-
-    task_id: str
-    status: str
-
-    @staticmethod
-    def from_namespace(args: argparse.Namespace) -> TaskStatusArgs:
-        return TaskStatusArgs(task_id=_string(args, "id"), status=_string(args, "status"))
-
-
-@dataclass(frozen=True)
-class TasksListArgs:
-    """`laaw tasks list [id] [--all]`."""
-
-    task_id: str | None
-    all_tasks: bool = False
-
-    @staticmethod
-    def from_namespace(args: argparse.Namespace) -> TasksListArgs:
-        return TasksListArgs(
-            task_id=_optional_string(args, "id"),
-            all_tasks=_flag(args, "all_tasks"),
-        )
 
 
 @dataclass(frozen=True)

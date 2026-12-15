@@ -5,13 +5,7 @@ from __future__ import annotations
 # Workflow source files copied into the target's .laaw/workflow/.
 WORKFLOW_FILES = ("workflow.md",)
 
-# Index templates written when the skeleton folders are created.
-TASKS_INDEX_TEMPLATE = """# Task table
-
-| ID | Status | Name | Description | Type | Dependencies |
-|---|---|---|---|---|---|
-"""
-
+# Index template written when the .context/ skeleton is created.
 CONTEXT_INDEX_TEMPLATE = """# Context index
 
 Each context file starts with a `## Resume` block (Covers / Entry points / State).
@@ -21,15 +15,15 @@ The `Description` column mirrors each file's Resume `Covers` line.
 |---|---|---|
 """
 
-# Per-user folders kept out of the target's repo by default.
-GITIGNORE_ENTRIES = (".laaw/tasks/", ".laaw/workflow/")
+# The single folder kept out of the target's repo by default.
+GITIGNORE_ENTRIES = (".laaw/",)
 
 # CLI program name, command names, and help texts.
 PROG = "laaw"
 COMMAND_SYNC = "sync"
 COMMAND_WORKFLOW = "workflow"
 COMMAND_SKILLS = "skills"
-SYNC_HELP = "sync workflow files or skills"
+SYNC_HELP = "sync workflow files, skills, or tasks"
 WORKFLOW_DEST = ".laaw/workflow/"
 WORKFLOW_HELP = f"copy the workflow files into {WORKFLOW_DEST} of a project"
 SKILLS_HELP = "copy the skills into a path"
@@ -43,12 +37,12 @@ DEFAULT_CURRENT_DIR = "."
 PATH_HELP_WORKFLOW = "path to the project to bootstrap (default: current directory)"
 PATH_HELP_SKILLS = "path to copy the skills into (e.g. .agents/skills or ~/.agents/skills)"
 
-# File and folder names used by the sync commands.
+# File and folder names used by the sync and setup commands.
 DOT_LAAW_DIR = ".laaw"
 WORKFLOW_FOLDER = "workflow"
 TASKS_FOLDER = "tasks"
-CONTEXT_FOLDER = "context"
-TASKS_INDEX_FILE = "_tasks.md"
+NOTES_FOLDER = "notes"
+CONTEXT_DIR = ".context"
 CONTEXT_INDEX_FILE = "_index.md"
 GITIGNORE_FILE = ".gitignore"
 
@@ -57,85 +51,6 @@ NEWLINE = "\n"
 EMPTY = ""
 SPACE = " "
 SLASH = "/"
-
-# Task command names and help texts.
-COMMAND_TASK = "task"
-TASK_ADD_HELP = "create a new task"
-TASK_EDIT_HELP = "edit an existing task"
-TASK_DELETE_HELP = "delete a cancelled or done task"
-COMMAND_TASKS = "tasks"
-TASKS_RENDER_HELP = "regenerate _tasks.md and _subtasks.md from the records folder"
-TASKS_LIST_HELP = "print the task tree to stdout (live tasks only; narrowed to <id> and its subtree when given)"
-TASKS_LIST_ALL_HELP = "include done and cancelled tasks"
-ARG_ALL = "all"
-
-# Doctor command: a read-only ledger integrity check.
-COMMAND_DOCTOR = "doctor"
-DOCTOR_HELP = "check the ledger for integrity problems (read-only; never repairs)"
-DOCTOR_CLEAN_MSG = "doctor: no findings"
-DOCTOR_FOUND_MSG = "doctor: {count} finding(s)"
-DOCTOR_FINDING_MSG = "  - {finding}"
-
-# Task argument names.
-ARG_ID = "id"
-ARG_NAME = "name"
-ARG_DESCRIPTION = "description"
-ARG_TYPE = "type"
-ARG_DEPS = "deps"
-ARG_PARENT = "parent"
-ARG_ADD_DEP = "add-dep"
-ARG_REMOVE_DEP = "remove-dep"
-
-# Task help texts.
-NAME_HELP = "task name (used for the folder slug)"
-DESC_HELP = "task description"
-TYPE_HELP = "task type: simple or supertask"
-DEPS_HELP = "comma-separated dependency IDs"
-PARENT_HELP = "parent task ID (makes this a subtask)"
-ID_HELP = "task ID"
-ADD_DEP_HELP = "dependency ID to add"
-REMOVE_DEP_HELP = "dependency ID to remove"
-
-# Task message templates.
-CREATED_TASK_MSG = "created {record}"
-UPDATED_TASK_MSG = "updated {id}"
-DELETED_TASK_MSG = "deleted {record}"
-RENDERED_MSG = "rendered {path}"
-
-# Ledger error messages and file names.
-NOT_FOUND_MSG = "task not found: {task_id}"
-PARENT_NOT_SUPERTASK_MSG = "parent is not a supertask: {parent}"
-PARENT_NOT_PLANNED_MSG = "parent must be planned before adding subtasks: {parent}"
-CANNOT_DEMOTE_MSG = "cannot demote to simple: has {count} subtask(s)"
-DEP_NOT_PRESENT_MSG = "dependency not present: {dep}"
-NOT_DELETABLE_MSG = "task is not deletable: {task_id} (status={status})"
-STILL_DEPENDENT_MSG = "still depended on by: {ids}"
-SUPERTASK_HAS_SUBTASKS_MSG = "supertask has subtask records:\n       {ids}\n       (delete them first)"
-
-# Ledger folder/file names.
-RECORDS_FOLDER = "records"
-FOLDER_SEP = "__"
-NOTES_FILE = "notes.md"
-SUBTASKS_FILE = "_subtasks.md"
-
-# Ledger defaults, type values, and status values.
-DEFAULT_TYPE = "simple"
-SUPERTASK_TYPE = "supertask"
-DEFAULT_STATUS = "not-planned"
-DONE_STATUS = "done"
-CANCELLED_STATUS = "cancelled"
-
-# Formatting pieces used by the ledger.
-HYPHEN = "-"
-COMMA_SPACE = ", "
-TABLE_ROW = "| {id} | {status} | {name} | {description} | {type} | {deps} |"
-
-# Ledger table header (shared by _tasks.md and _subtasks.md).
-TABLE_HEADER = (
-    "| ID | Status | Name | Description | Type | Dependencies |\n"
-    "|---|---|---|---|---|---|\n"
-)
-NOTES_TEMPLATE = "# Notes\n"
 
 # Message templates printed by the sync commands.
 COPIED_MSG = "copied  {name} -> {dest}"
@@ -158,41 +73,10 @@ CONFIG_KEY_PROJECT = "project"
 CONFIG_MISSING_MSG = "config file not found: {path} - run `laaw setup` to create it"
 CONFIG_INVALID_JSON_MSG = "invalid JSON in config file: {path}"
 CONFIG_MISSING_KEY_MSG = "config file missing key: {path} ({key})"
-AUTO_PUSH_SKIPPED_MSG = "skipped sync push: {path} not found"
-
-# Task status command and the six accepted workflow statuses.
-COMMAND_STATUS = "status"
-TASK_STATUS_HELP = "set a task's status"
-ARG_STATUS = "status"
-PLANNING_STATUS = "planning"
-IN_PROGRESS_STATUS = "in-progress"
-PROPAGATING_STATUS = "propagating-context"
-STATUSES = (DEFAULT_STATUS, PLANNING_STATUS, IN_PROGRESS_STATUS, PROPAGATING_STATUS, DONE_STATUS, CANCELLED_STATUS)
-# The two terminal statuses: live work is everything else. `tasks list` shows the
-# live ones by default and widens to the full set with --all.
-FINISHED_STATUSES = (DONE_STATUS, CANCELLED_STATUS)
-
-# Allowed status transitions: a status may only move along these edges.
-# `done` and `cancelled` are terminal; `not-planned` is initial-only — minted by
-# `task add`, never a target of a status change.
-ALLOWED_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    DEFAULT_STATUS: (PLANNING_STATUS, CANCELLED_STATUS),
-    PLANNING_STATUS: (IN_PROGRESS_STATUS, CANCELLED_STATUS),
-    IN_PROGRESS_STATUS: (PLANNING_STATUS, PROPAGATING_STATUS, CANCELLED_STATUS),
-    PROPAGATING_STATUS: (PLANNING_STATUS, IN_PROGRESS_STATUS, DONE_STATUS, CANCELLED_STATUS),
-    DONE_STATUS: (),
-    CANCELLED_STATUS: (),
-}
-
-STATUS_SET_MSG = "status of {id} -> {status}"
-INVALID_STATUS_MSG = "invalid status: {status} (expected one of: {statuses})"
-INVALID_TRANSITION_MSG = "invalid transition: {source} \u2192 {target}"
-UNKNOWN_STATUS_MSG = "record has an unknown status: {task_id} (status={status})"
-DEPS_NOT_DONE_MSG = "dependencies not done: {ids}"
 
 # sync tasks: push/pull against the central repo.
 COMMAND_SYNC_TASKS = "tasks"
-SYNC_TASKS_HELP = "push/pull the task ledger to/from the central repo"
+SYNC_TASKS_HELP = "sync .laaw/tasks/ with the central repo"
 ARG_SUBACTION = "subaction"
 STORE_TRUE = "store_true"
 COMMAND_PUSH = "push"
@@ -228,9 +112,8 @@ AGENTS_MD_END = "<!-- laaw:end -->"
 AGENTS_MD_CONTENT = """## Workflow
 
 This project uses LAAW. Before doing any task work, read
-`.laaw/workflow/workflow.md` and follow it. For planning, implementation, and
-context propagation, use the `plan-task`, `implement-task`, and
-`propagate-context` skills.
+`.laaw/workflow/workflow.md` and follow it. For planning and implementation,
+use the `plan` and `implement` skills; for trivial changes, use `quick-fix`.
 
 ## Tool Usage Transparency
 
@@ -267,17 +150,17 @@ After executing a tool call, briefly explain:
 Good:
 
 ```
-laaw task status 26-12-10-1905 planning &&
-laaw doctor
+laaw sync workflow . &&
+laaw sync skills .agents/skills
 ```
 
 Not — one unreadable line, and not with the operator leading:
 
 ```
-laaw task status 26-12-10-1905 planning && laaw doctor
+laaw sync workflow . && laaw sync skills .agents/skills
 
-laaw task status 26-12-10-1905 planning
-&& laaw doctor
+laaw sync workflow .
+&& laaw sync skills .agents/skills
 ```
 """
 AGENTS_MD_SECTION = f"{AGENTS_MD_BEGIN}{NEWLINE}{AGENTS_MD_CONTENT}{NEWLINE}{AGENTS_MD_END}{NEWLINE}"
@@ -306,5 +189,4 @@ LOCAL_TASKS_MISSING_MSG = "no local tasks directory: {path}"
 PULL_REFUSED_MSG = "local tasks directory is not empty: {path} - use --force to replace it"
 PUSHED_MSG = "pushed {project} -> {central}"
 PULLED_MSG = "pulled {central} -> {project}"
-GIT_COMMIT_MSG = "sync: {project} task ledger"
-STATUS_HELP = f"one of: {COMMA_SPACE.join(STATUSES)}"
+GIT_COMMIT_MSG = "sync: {project} tasks"

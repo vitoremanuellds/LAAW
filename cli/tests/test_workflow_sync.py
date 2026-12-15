@@ -9,9 +9,7 @@ from pathlib import Path
 from laaw.constants import (
     CONTEXT_INDEX_TEMPLATE,
     GITIGNORE_ENTRIES,
-    TASKS_INDEX_TEMPLATE,
 )
-from laaw.ledger.storage import TaskStore
 from laaw.paths import CheckoutRoot
 from laaw.sync.workflow import sync_workflow
 
@@ -42,12 +40,10 @@ class WorkflowSyncTests(unittest.TestCase):
             source = Path(__file__).resolve().parents[2] / "workflow" / "workflow.md"
             self.assertTrue(workflow_copy.is_file())
             self.assertEqual(workflow_copy.read_text(), source.read_text())
+            self.assertTrue((target / ".laaw" / "tasks").is_dir())
+            self.assertTrue((target / ".laaw" / "notes").is_dir())
             self.assertEqual(
-                (target / ".laaw" / "tasks" / "_tasks.md").read_text(),
-                TASKS_INDEX_TEMPLATE,
-            )
-            self.assertEqual(
-                (target / ".laaw" / "context" / "_index.md").read_text(),
+                (target / ".context" / "_index.md").read_text(),
                 CONTEXT_INDEX_TEMPLATE,
             )
 
@@ -56,7 +52,7 @@ class WorkflowSyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp)
             run_sync(target)
-            index = target / ".laaw" / "tasks" / "_tasks.md"
+            index = target / ".context" / "_index.md"
             index.write_text("custom content")
             # Act
             run_sync(target)
@@ -109,46 +105,6 @@ class WorkflowSyncTests(unittest.TestCase):
             content = (target / ".gitignore").read_text()
             for entry in GITIGNORE_ENTRIES:
                 self.assertEqual(content.count(entry), 1)
-
-
-class WorkflowSyncStoreTests(unittest.TestCase):
-    def test_given_store_when_sync_then_skeleton_buffered_until_flush(self) -> None:
-        # Arrange
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)
-            store = TaskStore(target / ".laaw" / "tasks")
-            # Act
-            sync_workflow(CheckoutRoot(repo_root=Path(__file__).resolve().parents[2]), target, store=store)
-            # Assert: skeleton not yet on disk
-            self.assertFalse((target / ".laaw" / "tasks" / "_tasks.md").exists())
-            self.assertFalse((target / ".laaw" / "context" / "_index.md").exists())
-            # Flush
-            store.flush()
-            # Assert: skeleton now on disk
-            self.assertEqual(
-                (target / ".laaw" / "tasks" / "_tasks.md").read_text(),
-                TASKS_INDEX_TEMPLATE,
-            )
-            self.assertEqual(
-                (target / ".laaw" / "context" / "_index.md").read_text(),
-                CONTEXT_INDEX_TEMPLATE,
-            )
-
-    def test_given_store_when_sync_then_gitignore_buffered_until_flush(self) -> None:
-        # Arrange
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)
-            store = TaskStore(target / ".laaw" / "tasks")
-            # Act
-            sync_workflow(CheckoutRoot(repo_root=Path(__file__).resolve().parents[2]), target, store=store)
-            # Assert: gitignore not yet written
-            self.assertFalse((target / ".gitignore").exists())
-            # Flush
-            store.flush()
-            # Assert: gitignore now exists with entries
-            content = (target / ".gitignore").read_text()
-            for entry in GITIGNORE_ENTRIES:
-                self.assertIn(entry, content)
 
 
 if __name__ == "__main__":
