@@ -51,7 +51,7 @@ A task is sized to fit one 64k session. The estimate covers implementation, vali
 
 ## Trivial lane
 
-`quick-fix` handles changes that pass the eligibility rules (≤30 net lines, ≤3 files, no design decisions, verifiable): a conversational plan shaped like the template, no task folder, no plan file, no gates; context is written only when project state changed. Any fired disqualifier, or a change that grows mid-flight, hands off to the loop.
+`quick-fix` handles changes that pass the eligibility checklist (small, reversible, single-module; ≤30 net lines across ≤3 files; no public API/persistence/security/wire-format concerns): a conversational plan shaped like the template, no task folder, no plan file, no gates; context is written only when project state changed. Any fired disqualifier, or a change that grows mid-flight, hands off to the loop.
 
 ## Decisions
 
