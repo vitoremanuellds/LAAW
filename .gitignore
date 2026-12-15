@@ -6,9 +6,8 @@ __pycache__/
 .agents/skills/
 prompt.md
 
-# LAAW: tasks, workflow and workbench copies are per-user; only context is committed
-.laaw/tasks/
-.laaw/workflow/
-.laaw/workbench/
-.laaw/config.json
+# LAAW: .laaw/ is entirely per-user agent state (tasks, workflow, notes, config);
+# committed project context lives in .context/ instead
+.laaw/
+
 .pi/extensions/pi-permission-system/
