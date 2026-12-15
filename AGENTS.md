@@ -2,9 +2,8 @@
 ## Workflow
 
 This project uses LAAW. Before doing any task work, read
-`.laaw/workflow/workflow.md` and follow it. For planning, implementation, and
-context propagation, use the `plan-task`, `implement-task`, and
-`propagate-context` skills.
+`.laaw/workflow/workflow.md` and follow it. For planning and implementation,
+use the `plan` and `implement` skills; for trivial changes, use `quick-fix`.
 
 ## Tool Usage Transparency
 
@@ -41,17 +40,17 @@ After executing a tool call, briefly explain:
 Good:
 
 ```
-laaw task status 26-12-10-1905 planning &&
-laaw doctor
+laaw sync workflow . &&
+laaw sync skills .agents/skills
 ```
 
 Not — one unreadable line, and not with the operator leading:
 
 ```
-laaw task status 26-12-10-1905 planning && laaw doctor
+laaw sync workflow . && laaw sync skills .agents/skills
 
-laaw task status 26-12-10-1905 planning
-&& laaw doctor
+laaw sync workflow .
+&& laaw sync skills .agents/skills
 ```
 
 <!-- laaw:end -->
