@@ -70,6 +70,6 @@ Five skills remain after the fold.
 
 ## Consequences
 
-- `workflow/workflow.md` is restructured to the shared-core model (task 1541, still open/revising).
-- Skills are renamed and `propagate-context` folded into `implement` (task 1542, redefined).
+- `workflow/workflow.md` is restructured to the shared-core model.
+- Skills are renamed and `propagate-context` folded into `implement`.
 - The workflow no longer carries step-by-step procedures; it carries a rules-only task-loop sketch.
