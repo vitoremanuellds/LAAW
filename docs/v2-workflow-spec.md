@@ -235,15 +235,20 @@ user always has the final say and may override, recording why.
 
 ### 11.2 Sizing
 
-A task is sized to fit one 64k session — plan + implement + propagate — and one honest review.
-A split proposal fires if any of: > 200 lines net (tests/fixtures counted); > 5 files; > 5
-independent design decisions; a change touching a public API, persistence/migration, security,
-or wire format; a verification pass needing more than one fix round. The estimate must name the
-concrete files the change lands in. A split must leave every subtask able to pass its own
-validations — verification loops must not stack.
+A task should fit one honest review.
 
-Per-stage budget (order-of-magnitude): plan 8–15k, implement 20–35k, propagate 5–10k, gate
-buffer 5–8k, total ≈ 38–68k.
+**Guideline:** each task's implementation and validation should fit into one 64k session. This is
+a guideline, not a hard rule — a rule of thumb for when to propose a split.
+
+While planning, estimate the stages still ahead — implementation, validation, and context
+propagation — not the plan itself: the plan is being written now, so there is nothing to estimate
+about it.
+
+Propose a split if any of: > 200 lines net (tests/fixtures counted); > 5 files; > 5 independent
+design decisions; a change touching a public API, persistence/migration, security, or wire format;
+a verification pass needing more than one fix round. The estimate must name the concrete files the
+change lands in. A split must leave every subtask able to pass its own validations — verification
+loops must not stack.
 
 ### 11.3 Supertasks
 
