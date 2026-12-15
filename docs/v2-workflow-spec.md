@@ -81,7 +81,7 @@ A dependency is satisfied only when its status is `done`.
 
 Transitions:
 
-- **create → `open`**: registering and planning are one step (see §5).
+- **create → `open`**: planning creates the task (see §5).
 - **`open` → `implementing`**: only on the user's explicit request to implement, and only when
   every dependency is `done`. This request is the durable record that the plan gate passed.
 - **`implementing` → `done`**: only on the user's explicit approval of the implementation and
@@ -108,18 +108,17 @@ Transitions:
 
 Silence or an unrelated next instruction is never approval.
 
-## 5. Register + plan (one step)
+## 5. Planning
 
-Registering and planning are merged. Creating a task writes, in one move:
+Planning a task creates the task in one move:
 
 - the working folder `tasks/{id}__{slug}/`;
 - `task.md` — frontmatter (§6) plus the plan body;
 - `notes.md` — empty, required;
 - status `open`.
 
-There is no `not-planned` and no separate "plan" step: a task always has a plan from birth.
-The initial plan may be a stub that is revisited while the task is `open` (the plan-gate
-conversation); it freezes when the task enters `implementing`.
+A task always has a plan from birth. The initial plan may be a stub that is revisited while
+the task is `open` (the plan-gate conversation); it freezes when the task enters `implementing`.
 
 ## 6. Task frontmatter
 
@@ -255,8 +254,9 @@ loops must not stack.
 - The supertask's `task.md` carries a **descriptive** subtask overview (plan content, reviewed
   at the plan gate). The actual subtask registry is the `parent` frontmatter field — there is no
   `_subtasks.md`.
-- Each subtask is planned and implemented one at a time (the user may ask to plan several in
-  advance). Subtask plan files exist only when the user asks to plan that subtask.
+- Planning a supertask creates each subtask's folder with a plan — full when the design is
+  settled, a stub otherwise, finalized at the subtask's own plan gate. Subtasks are
+  implemented one at a time.
 - The supertask enters `implementing` when its first subtask does.
 - Subtask context is staged in the supertask's `staged.md` (created on first subtask
   propagation), never written directly to `.context/`.

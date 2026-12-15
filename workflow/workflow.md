@@ -81,7 +81,7 @@ A dependency is satisfied only when its status is `done`.
 
 Transitions:
 
-- **create → `open`**: registering and planning are one step (see Register + plan).
+- **create → `open`**: planning creates the task (see Planning).
 - **`open` → `implementing`**: only on the user's explicit request to implement, and only when every dependency is `done`. This request is the durable record that the plan gate passed.
 - **`implementing` → `done`**: only on the user's explicit approval of the implementation and the propagated context.
 - **`open`/`implementing` → `cancelled`**: the user abandons the task. Terminal.
@@ -95,16 +95,16 @@ Transitions:
 
 Silence or an unrelated next instruction is never approval.
 
-## Register + plan (one step)
+## Planning
 
-Registering and planning are merged. Creating a task writes, in one move:
+Planning a task creates the task in one move:
 
 - the working folder `tasks/{id}__{slug}/`;
 - `task.md` — frontmatter plus the plan body;
 - `notes.md` — empty, required;
 - status `open`.
 
-There is no separate "plan" step: a task always has a plan from birth. The initial plan may be a stub that is revisited while the task is `open` (the plan-gate conversation); it freezes when the task enters `implementing`.
+A task always has a plan from birth. The initial plan may be a stub that is revisited while the task is `open` (the plan-gate conversation); it freezes when the task enters `implementing`.
 
 ## Task frontmatter
 
@@ -155,7 +155,7 @@ The workflow carries the task loop's **rules**; the step-by-step procedures live
 
 - **Plan** — iterate the plan with the user (assumptions, scope, boundaries, edge cases, non-goals)
   until confirmed; gather context index-first; classify `simple` vs `supertask` and size the task;
-  then register (see Register + plan) and present the plan at the plan gate. Do not implement before
+  then plan it (see Planning) and present the plan at the plan gate. Do not implement before
   approval. *Procedure: `plan` skill.*
 - **Implement** — check deps (`done`), read context, set `implementing`, implement step-by-step
   staying in scope, recording a `progression` note after each step; propagate context as part of this
@@ -211,7 +211,7 @@ Propose a split if any of: > 200 lines net (tests/fixtures counted); > 5 files; 
 ### Supertasks
 
 - The supertask's `task.md` carries a **descriptive** subtask overview (plan content, reviewed at the plan gate). The actual subtask registry is the `parent` frontmatter field — there is no `_subtasks.md`.
-- Each subtask is planned and implemented one at a time (the user may ask to plan several in advance). Subtask plan files exist only when the user asks to plan that subtask.
+- Planning a supertask creates each subtask's folder with a plan — full when the design is settled, a stub otherwise, finalized at the subtask's own plan gate. Subtasks are implemented one at a time.
 - The supertask enters `implementing` when its first subtask does.
 - Subtask context is staged in the supertask's `staged.md` (created on first subtask propagation), never written directly to `.context/`.
 - **Final propagation:** when all subtasks are `done`, the `staged.md` content is distributed into the context files; the supertask goes `done` only after the user approves.
@@ -319,7 +319,7 @@ The fast lane for small fixes, kept outside the task system. It still plans — 
 
 The workflow owns state, rules, and format; the skills own procedures. Five skills:
 
-- `plan` — the plan procedure: register+plan in one step (folder + `task.md` + `notes.md`), index-first reading, classification + sizing, present at the plan gate.
+- `plan` — the plan procedure: creates the task (folder + `task.md` + `notes.md`), index-first reading, classification + sizing, present at the plan gate. Planning a supertask creates its subtasks' plans.
 - `implement` — the implement procedure: check deps, read context, implement step-by-step with progression notes, record notes by tag, handle cancellation/resumption, run validations, and propagate context (the propagation algorithm lives here).
 - `quick-fix` — the trivial-lane procedure: the eligibility checklist with hard disqualifiers, the plan stated in conversation, no task folder and no gates.
 - `bootstrap` — for a new project: ground questions in the file tree + manifest, interview the user in batches, write high-level context to `.context/`.
