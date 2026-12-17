@@ -1,18 +1,13 @@
 # LAAW Workflow
 
-Read this file at the start of every session. It is the reference for how the agent works in this project.
-
-LAAW (Local AI Agent Workflow) structures an AI agent's work on a codebase into small, reviewable, human-gated steps, targeting small models (9b–35b) with a ~64k token context window. It is a workflow for a user to work with the agent — not a project-management solution. Tasks are done sequentially by a single agent.
-
-**The workflow needs no tools.** It runs on the agent + harness alone, plus the skills and this workflow file. Every step is expressible as agent file operations and text scanning. The CLI (`laaw`) is an optional convenience for `setup` and `sync` only — never a requirement. When you want it, invoke it as `laaw` (from `PATH`, a checkout's `bin/` script — `laaw` on Linux, `laaw.ps1` on Windows — or `PYTHONPATH=cli python3 -m laaw` from the checkout).
+Read this file at the start of every session. It owns the state, rules, and formats: task lifecycle, human gates, note tags, and file layouts. The step-by-step procedures live in the skills (`plan`, `implement`, `quick-fix`, `bootstrap`, `gather-context`).
 
 ## Principles
 
 1. **Plan before code.** Every task gets a plan file; a human approves it before any implementation starts.
-2. **Human gates.** Two gates, never skipped: review the plan, then review the implementation (which includes the propagated context). A gate passes only on the user's explicit approval, given in a later message.
-3. **Notes are recorded by tag.** The task folder's `notes.md` holds tagged notes: deviations, gotchas, decisions, api, conventions, progression, context-updates.
-4. **Context propagates.** After implementation, the information the task created is written back into the context files. Propagation is part of the implementation stage, approved at the same gate as the implementation.
-5. **The workflow needs no tools.** Every step is expressible as agent file operations and text scanning. The CLI only automates setup and sync.
+2. **Human gates.** Two gates: review the plan, then review the implementation. A gate passes only on the user's explicit approval, given in a later message; silence or an unrelated next instruction is never approval. The user may explicitly waive a gate — the agent records the waiver as a `deviations` note in `notes.md`.
+3. **Context propagates.** After implementation, the information the task created is written back into the context files.
+4. **Never require tooling.** Every step works with agent file operations and text scanning. The CLI is an optional convenience and never a dependency.
 
 ## File layout
 
@@ -25,7 +20,7 @@ project/
 │   └── decisions/             # rationale records
 │       └── NNNN-{slug}.md
 └── .laaw/                     # ENTIRELY git-ignored — agent-local workspace
-    ├── workflow/workflow.md   # synced copy of the workflow (source of truth: workflow/)
+    ├── workflow/workflow.md   # this file
     ├── config.json            # central-repo pointer (written by setup)
     ├── tasks/                 # {id}__{slug}/ folders
     │   └── {id}__{slug}/
@@ -38,7 +33,6 @@ project/
 
 - **`.laaw/` is one gitignore entry** — workflow copy, tasks, config, and notes are all machine-local agent state.
 - **`.context/` is committed by default** (it is project documentation); the user may gitignore it if they do not want to share it.
-- The single source of truth for the workflow is `workflow/workflow.md`; `.laaw/workflow/workflow.md` is a synced copy.
 
 ## Task lifecycle
 
@@ -55,31 +49,7 @@ Four statuses, held in each task plan's frontmatter:
 
 A dependency is satisfied only when its status is `done`.
 
-### State machine
-
-```
-        create (folder + task.md + notes.md, status open)
-                    │
-                    ▼
-               ┌─────────┐   plan gate: iterate task.md while open
-               │   open   │◄──────────────────────────────┐
-               └────┬─────┘   (task.md mutable)           │ unimplementable
-                    │                                     │ → stop, re-plan
-      user: "implement" (deps all done)                   │
-                    │                                     │
-                    ▼                                     │
-            ┌───────────────┐                             │
-            │  implementing │──────────── cancelled ──────┤  (user abandons;
-            └───────┬───────┘                             │   terminal)
-                    │                                     │
-   user: "approved" │  (implementation + context together)│
-                    ▼                                     │
-                 ┌──────┐                                 │
-                 │ done │◄────────────────────────────────┘
-                 └──────┘   (cancelled also reachable from open)
-```
-
-Transitions:
+### Transitions
 
 - **create → `open`**: planning creates the task (see Planning).
 - **`open` → `implementing`**: only on the user's explicit request to implement, and only when every dependency is `done`. This request is the durable record that the plan gate passed.
@@ -108,7 +78,7 @@ A task always has a plan from birth. The initial plan may be a stub that is revi
 
 ## Task frontmatter
 
-`task.md` begins with YAML frontmatter. It replaces the generated index views entirely.
+`task.md` begins with YAML frontmatter.
 
 ```yaml
 ---
@@ -125,18 +95,16 @@ Fields: `name`, `description` (≤ 180 chars), `status`, `type` (`simple` | `sup
 
 ## IDs
 
-IDs are creation timestamps `YY-MM-DD-HHMM` (year, month, day, hour, minute — local time, truncated to the minute). Lexicographic order = chronological order. On collision the next free minute is used (carrying into hour/day/month/year). The agent assigns an ID by scanning the existing `{id}__{slug}` folder names and picking the next free minute — no CLI, no ledger.
+IDs are creation timestamps `YY-MM-DD-HHMM` (year, month, day, hour, minute — local time, truncated to the minute). Lexicographic order = chronological order. On collision the next free minute is used (carrying into hour/day/month/year). The agent assigns an ID by scanning the existing `{id}__{slug}` folder names and picking the next free minute.
 
-## Scanning replaces generated views
+## Inspecting task state
 
-There are no generated index views (`_tasks.md`, `_subtasks.md`), no render step, and no `doctor` integrity checks — nothing is derived, so nothing drifts. The agent uses scan rules instead:
+Task state lives only in the task files; read it by scanning:
 
 - **List work:** grep `status:` across `tasks/*/task.md` (and nested subtask folders).
 - **Check dependencies:** read each dep ID from frontmatter, open each dep's `task.md`, confirm `status: done`.
 - **Enumerate subtasks:** grep `parent: {id}` across task folders.
 - **Assign an ID:** scan folder names for the next free minute.
-
-These are explicit rules in this workflow file, not tooling.
 
 ## Plan immutability
 
@@ -148,24 +116,14 @@ The approved plan is the contract. Once the task enters `implementing`, `task.md
 
 While the task is `open`, `task.md` is mutable — that is the plan-gate iteration phase.
 
-## The task loop (rules only)
+## The task loop
 
-The workflow carries the task loop's **rules**; the step-by-step procedures live in the skills
-(`plan`, `implement`, `quick-fix`). The rules:
+The workflow carries the rules; the step-by-step procedures live in the skills.
 
-- **Plan** — iterate the plan with the user (assumptions, scope, boundaries, edge cases, non-goals)
-  until confirmed; gather context index-first; classify `simple` vs `supertask` and size the task;
-  then plan it (see Planning) and present the plan at the plan gate. Do not implement before
-  approval. *Procedure: `plan` skill.*
-- **Implement** — check deps (`done`), read context, set `implementing`, implement step-by-step
-  staying in scope, recording a `progression` note after each step; propagate context as part of this
-  stage (see Context propagation); run validations; present the implementation **and** the propagated
-  context, then stop for approval. Status moves to `done` only on explicit approval. *Procedure:
-  `implement` skill.*
-- **Cancellation** — set `cancelled`, stop, scan for dependents, report them; never cancel dependents
-  automatically; the user decides each. *Procedure: `implement` skill.*
-- **Resuming** — reconcile from `notes.md` (`progression`) and `git diff`/`git status`; continue from
-  the recorded step, re-verifying its state first. *Procedure: `implement` skill.*
+- **Plan** — iterate the plan with the user until confirmed, then present it at the plan gate. Never implement before approval. *Procedure: `plan` skill.*
+- **Implement** — check deps (`done`), read context, set `implementing`, implement step-by-step staying in scope, record a `progression` note after each step, propagate context, run validations, present the implementation **and** the propagated context, then stop for approval. *Procedure: `implement` skill.*
+- **Cancel** — set `cancelled`, stop, scan for dependents, report them; never cancel dependents automatically; the user decides each. *Procedure: `implement` skill.*
+- **Resume** — reconstruct the current state from `notes.md` (`progression`) and `git diff`/`git status`; re-verify the recorded step's state before continuing. *Procedure: `implement` skill.*
 
 ## notes.md tags
 
@@ -183,34 +141,13 @@ Notes are recorded under these tags (one section per tag, as needed):
 
 ## Simple vs supertask
 
-### Classification
+A **simple** task is one change that fits one plan, one implementation pass, and one honest review. A **supertask** bundles subtasks whose combined work is too large or too interdependent for a single task; the supertask itself carries no code — only a descriptive subtask overview and staged context.
 
-Classification is about complexity, not plan-file size. Six yes/no questions; a **Yes** on 1–3 is a hard signal for a supertask, a **Yes** only on 4–6 is a soft signal (user decides). The user always has the final say and may override, recording why.
+The classification questions and sizing heuristics live in the `plan` skill. The user always has the final say on the kind of a task and may override the classification, recording why.
 
-| # | Question | Yes → |
-|---|---|---|
-| 1 | Touches 2+ modules/layers defined in `.context/`? | strong signal for supertask |
-| 2 | Requires design decisions that cannot be listed up front in one plan? | strong signal for supertask |
-| 3 | Cannot be split into steps that each pass validation on their own? | strong signal for supertask |
-| 4 | Touches a public API, persistence/migration, security, or wire format? | leans supertask / split proposal |
-| 5 | > 200 lines net, > 5 files, or > 5 independent design decisions? | split proposal (user decides) |
-| 6 | Verification would plausibly need more than one fix round? | leans supertask / split proposal |
+### Supertask lifecycle
 
-A **Yes** on 1, 2, or 3 is a hard signal — recommend a supertask and name the fired question. A **Yes** only on 4–6 is a soft signal — present the reasoning and let the user decide at the plan gate. All **No** → a simple task.
-
-### Sizing
-
-A task should fit one honest review.
-
-**Guideline:** each task's implementation and validation should fit into one 64k session. This is a guideline, not a hard rule — a rule of thumb for when to propose a split.
-
-While planning, estimate the stages still ahead — implementation, validation, and context propagation — not the plan itself: the plan is being written now, so there is nothing to estimate about it.
-
-Propose a split if any of: > 200 lines net (tests/fixtures counted); > 5 files; > 5 independent design decisions; a change touching a public API, persistence/migration, security, or wire format; a verification pass needing more than one fix round. The estimate must name the concrete files the change lands in — an estimate without file names is not an estimate. A split must leave every subtask able to pass its own validations — verification loops must not stack.
-
-### Supertasks
-
-- The supertask's `task.md` carries a **descriptive** subtask overview (plan content, reviewed at the plan gate). The actual subtask registry is the `parent` frontmatter field — there is no `_subtasks.md`.
+- The supertask's `task.md` carries a **descriptive** subtask overview (plan content, reviewed at the plan gate). The actual subtask registry is the `parent` frontmatter field.
 - Planning a supertask creates each subtask's folder with a plan — full when the design is settled, a stub otherwise, finalized at the subtask's own plan gate. Subtasks are implemented one at a time.
 - The supertask enters `implementing` when its first subtask does.
 - Subtask context is staged in the supertask's `staged.md` (created on first subtask propagation), never written directly to `.context/`.
@@ -278,32 +215,19 @@ The project's wiki: architecture, mission, tech stack, modules, conventions. Des
 - **Tasks** ↔ central repo: `.laaw/tasks/` is pushed/pulled to a central repo pointed at by `.laaw/config.json`. This is the only shared task state; one project's tasks are identical on every machine that pulls them.
 - **`.context/`** is shared via git (committed), so fresh agent sessions or other people start with the right context.
 - **Notes** are local only.
-- The CLI never runs `git init`, never adds remotes, never `git push`. Sync stays user-initiated; the agent may *offer* to sync when a task hits `done`, but sync is never automatic.
-
-## Setup
-
-`laaw setup <project>` (optional convenience) scaffolds the project:
-
-- creates `.laaw/` (`workflow/`, `tasks/`, `notes/`) and `.context/` (with `_index.md`);
-- adds the single `.laaw/` entry to the project's `.gitignore`;
-- maintains the LAAW marker section in the project's `AGENTS.md` (workflow pointer);
-- writes the `.laaw/config.json` central-repo pointer;
-- creates the central-repo project folder.
-
-Every step is also doable by hand (the workflow needs no CLI); `setup` just automates it.
+- Sync stays user-initiated; the agent may *offer* to sync when a task hits `done`, but sync is never automatic, and the CLI never runs `git init`, never adds remotes, never `git push`.
 
 ## CLI scope
 
-The CLI is optional and shrinks to:
+The CLI is optional and only syncs:
 
 | Command | Purpose |
 |---|---|
-| `setup [project]` | scaffold a project |
 | `sync workflow [path]` | copy the workflow files into `<path>/.laaw/workflow/` |
 | `sync skills <path>` | copy the skill folders into `<path>` |
 | `sync tasks push` / `pull [--force]` | sync `.laaw/tasks/` with the central repo |
 
-The CLI does not manage task state — there is no `task`, `tasks`, or `doctor` command. Task state lives in frontmatter and is edited by the agent directly; status moves are governed by the workflow rules and the human gates, not by a transition table in code.
+The CLI does not manage task state. Task state lives in frontmatter and is edited by the agent directly; status moves are governed by the workflow rules and the human gates, not by a transition table in code.
 
 ## Trivial lane
 
@@ -319,10 +243,8 @@ The fast lane for small fixes, kept outside the task system. It still plans — 
 
 The workflow owns state, rules, and format; the skills own procedures. Five skills:
 
-- `plan` — the plan procedure: creates the task (folder + `task.md` + `notes.md`), index-first reading, classification + sizing, present at the plan gate. Planning a supertask creates its subtasks' plans.
+- `plan` — the plan procedure: creates the task (folder + `task.md` + `notes.md`), index-first reading, the classification questions and sizing heuristics, present at the plan gate. Planning a supertask creates its subtasks' plans.
 - `implement` — the implement procedure: check deps, read context, implement step-by-step with progression notes, record notes by tag, handle cancellation/resumption, run validations, and propagate context (the propagation algorithm lives here).
 - `quick-fix` — the trivial-lane procedure: the eligibility checklist with hard disqualifiers, the plan stated in conversation, no task folder and no gates.
 - `bootstrap` — for a new project: ground questions in the file tree + manifest, interview the user in batches, write high-level context to `.context/`.
 - `gather-context` — build or refresh the `.context/` wiki by reading the project's code in batches.
-
-(`propagate-context` is folded into `implement` — propagation is part of the implementation stage.)
